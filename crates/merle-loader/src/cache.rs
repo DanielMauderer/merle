@@ -35,4 +35,12 @@ impl MerleCache {
     pub(crate) fn insert(&mut self, path: PathBuf, image: MerleImage) -> Arc<MerleImage> {
         Arc::clone(self.loaded_items.get_or_insert(path, || Arc::new(image)))
     }
+
+    /// Like [`insert`](Self::insert), but leaves `path` least recently used,
+    /// so it is the next entry to be evicted.
+    pub(crate) fn insert_demoted(&mut self, path: &Path, image: MerleImage) -> Arc<MerleImage> {
+        let image = self.insert(path.to_owned(), image);
+        self.loaded_items.demote(path);
+        image
+    }
 }

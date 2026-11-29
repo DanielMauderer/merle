@@ -165,8 +165,10 @@ impl MerleLoader {
     }
 
     /// Stores a finished prefetch and shows it if the user is waiting on it.
-    /// Otherwise failures are only logged and not cached, so they surface
-    /// again if that image is shown.
+    /// A prefetch the cursor has since jumped away from is stored least
+    /// recently used, so it can never evict an image of the current window.
+    /// Failures are only logged and not cached, so they surface again if that
+    /// image is shown.
     pub(crate) fn complete(&mut self, path: PathBuf, result: Result<MerleImage, LoaderError>) {
         self.in_flight.remove(&path);
         let awaited = self.awaiting.as_ref() == Some(&path);
@@ -175,8 +177,13 @@ impl MerleLoader {
         }
         match result {
             Ok(image) => {
-                info!(path = %path.display(), "prefetched");
-                let image = self.cache.insert(path, image);
+                let image = if awaited || self.in_window(&path) {
+                    info!(path = %path.display(), "prefetched");
+                    self.cache.insert(path, image)
+                } else {
+                    debug!(path = %path.display(), "prefetched outside window");
+                    self.cache.insert_demoted(&path, image)
+                };
                 if awaited {
                     (self.cb)(Ok(image));
                 }
@@ -206,6 +213,12 @@ impl MerleLoader {
         // On equal rank the image ahead goes first.
         ranked.sort_by_key(|&(rank, offset)| (rank, offset.signum() != ahead));
         ranked.into_iter().map(|(_, offset)| offset).collect()
+    }
+
+    /// Whether `path` is the current image or one of its prefetch neighbours.
+    fn in_window(&self, path: &Path) -> bool {
+        self.files[self.file_index] == path
+            || self.warm_order().into_iter().any(|offset| self.files[self.index_at(offset)] == path)
     }
 
     fn index_at(&self, offset: isize) -> usize {
@@ -452,6 +465,23 @@ mod tests {
         }
         // 0 decoded inline, then 18..=19 and 1..=14 each exactly once
         assert_eq!(queued, 16);
+    }
+
+    #[test]
+    fn stale_prefetches_do_not_evict_window_after_jump() {
+        let q = JobQueue::default();
+        let mut l = loader(20, 0);
+        l.show();
+        navigate(&mut l, &q, 0);
+        // a coalesced jump, then the old window's decodes finish late
+        navigate(&mut l, &q, 10);
+        for i in 0..8 {
+            l.complete(p(i), Ok(MerleImage::default()));
+        }
+        assert!(l.cache.contains(&p(10)), "current image evicted");
+        for path in window(&l) {
+            assert!(l.cache.contains(&path), "{} evicted", path.display());
+        }
     }
 
     #[test]
