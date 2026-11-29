@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::num::NonZeroUsize;
+use std::panic;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -14,6 +15,13 @@ pub(crate) type Decoder = fn(&Path) -> Result<MerleImage, LoaderError>;
 
 /// A finished prefetch, sent back to the loader thread.
 pub(crate) type Decoded = (PathBuf, Result<MerleImage, LoaderError>);
+
+/// Runs `decode`, turning a panic into [`LoaderError::DecodePanic`] so one
+/// malformed file cannot take down a worker or the loader thread.
+pub(crate) fn decode_guarded(decode: Decoder, path: &Path) -> Result<MerleImage, LoaderError> {
+    panic::catch_unwind(|| decode(path))
+        .unwrap_or_else(|_| Err(LoaderError::DecodePanic { path: path.to_owned() }))
+}
 
 /// Prefetch jobs the loader thread can reorder or discard while workers wait
 /// on them. Unlike a channel, pending jobs can be pulled back out.
@@ -91,7 +99,7 @@ pub(crate) fn spawn_workers(
         let done = done.clone();
         let spawned = thread::Builder::new().name(format!("merle-decode-{i}")).spawn(move || {
             while let Some(path) = jobs.pop() {
-                let result = decode(&path);
+                let result = decode_guarded(decode, &path);
                 if done.send((path, result)).is_err() {
                     break;
                 }
@@ -115,6 +123,17 @@ mod tests {
         q.extend(["a", "b", "c"].map(PathBuf::from));
         assert_eq!(q.pop(), Some(PathBuf::from("a")));
         assert_eq!(q.drain(), ["b", "c"].map(PathBuf::from));
+    }
+
+    #[test]
+    fn decode_panic_becomes_error() {
+        fn panicking(_: &Path) -> Result<MerleImage, LoaderError> {
+            panic!("malformed raw");
+        }
+        let r = decode_guarded(panicking, Path::new("bad.cr2"));
+        assert!(
+            matches!(r, Err(LoaderError::DecodePanic { path }) if path == Path::new("bad.cr2"))
+        );
     }
 
     #[test]

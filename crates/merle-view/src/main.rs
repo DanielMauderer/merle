@@ -13,6 +13,7 @@ use std::ffi::OsStr;
 use std::iter;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -71,12 +72,13 @@ fn start_app() -> Result<(), Error> {
         dir.push(".");
     }
 
-    let event_loop = EventLoop::<Result<MerleImage, LoaderError>>::with_user_event().build()?;
+    let event_loop =
+        EventLoop::<Result<Arc<MerleImage>, LoaderError>>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
 
     let loader = MerleLoader::new_start_image(6, &dir, &name, move |image| {
-        let _ = proxy.send_event(image.cloned());
+        let _ = proxy.send_event(image);
     })?;
 
     let mut app = app::App::new(LoaderHandle::spawn(loader)?);

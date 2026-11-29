@@ -4,8 +4,6 @@
 
 //! A folder of photos: ordered listing, prev/next navigation and background
 //! preloading of neighbours. Decoding a single file lives in `merle-photo`.
-//!
-//! Placeholder: no functionality yet.
 mod cache;
 mod error;
 mod handle;

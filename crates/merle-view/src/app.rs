@@ -99,7 +99,7 @@ impl State {
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
-    pending: Option<MerleImage>,
+    pending: Option<Arc<MerleImage>>,
     error: Option<Error>,
 }
 
@@ -118,7 +118,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler<Result<MerleImage, LoaderError>> for App {
+impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_some() {
             return;
@@ -138,7 +138,11 @@ impl ApplicationHandler<Result<MerleImage, LoaderError>> for App {
         self.state = Some(state);
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, image: Result<MerleImage, LoaderError>) {
+    fn user_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        image: Result<Arc<MerleImage>, LoaderError>,
+    ) {
         let image = match image {
             Ok(image) => image,
             Err(err) => return self.fail(event_loop, err.into()),
