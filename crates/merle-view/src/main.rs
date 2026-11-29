@@ -6,8 +6,8 @@
 // any later version. See the LICENSE-GPL file for the full text.
 
 //! Minimal image viewer.
-use merle_loader::MerleLoader;
-use merle_photo::{MerleImage, PhotoError};
+use merle_loader::{LoaderError, LoaderHandle, MerleLoader};
+use merle_photo::MerleImage;
 use std::env;
 use std::ffi::OsStr;
 use std::iter;
@@ -71,15 +71,15 @@ fn start_app() -> Result<(), Error> {
         dir.push(".");
     }
 
-    let event_loop = EventLoop::<Result<MerleImage, PhotoError>>::with_user_event().build()?;
+    let event_loop = EventLoop::<Result<MerleImage, LoaderError>>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
 
-    let loader = MerleLoader::new_start_image(6, dir, &name, move |image| {
-        let _ = proxy.send_event(Ok(image.clone()));
+    let loader = MerleLoader::new_start_image(6, &dir, &name, move |image| {
+        let _ = proxy.send_event(image.cloned());
     })?;
 
-    let mut app = app::App::new(loader);
+    let mut app = app::App::new(LoaderHandle::spawn(loader)?);
     info!("entering event loop");
     event_loop.run_app(&mut app)?;
     app.take_error().map_or(Ok(()), Err)

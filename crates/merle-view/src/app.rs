@@ -3,8 +3,8 @@ use crate::gpu::Gpu;
 use crate::image_view::ImageView;
 use crate::input::Pointer;
 use crate::viewport::Viewport;
-use merle_loader::MerleLoader;
-use merle_photo::{MerleImage, PhotoError};
+use merle_loader::{Command, LoaderError, LoaderHandle};
+use merle_photo::MerleImage;
 use std::sync::Arc;
 use tracing::instrument;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
@@ -98,14 +98,14 @@ impl State {
 #[derive(Debug)]
 pub struct App {
     state: Option<State>,
-    loader: MerleLoader,
+    loader: LoaderHandle,
     pending: Option<MerleImage>,
     error: Option<Error>,
 }
 
 impl App {
     #[must_use]
-    pub fn new(loader: MerleLoader) -> Self {
+    pub fn new(loader: LoaderHandle) -> Self {
         Self { state: None, loader, pending: None, error: None }
     }
     pub fn take_error(&mut self) -> Option<Error> {
@@ -118,7 +118,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler<Result<MerleImage, PhotoError>> for App {
+impl ApplicationHandler<Result<MerleImage, LoaderError>> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_some() {
             return;
@@ -138,7 +138,7 @@ impl ApplicationHandler<Result<MerleImage, PhotoError>> for App {
         self.state = Some(state);
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, image: Result<MerleImage, PhotoError>) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, image: Result<MerleImage, LoaderError>) {
         let image = match image {
             Ok(image) => image,
             Err(err) => return self.fail(event_loop, err.into()),
@@ -176,16 +176,8 @@ impl ApplicationHandler<Result<MerleImage, PhotoError>> for App {
                 (KeyCode::KeyD, true) => state.move_relative((-0.1, 0.0)),
                 (KeyCode::KeyR, true) => state.reset(),
                 (KeyCode::KeyC, true) => state.center(),
-                (KeyCode::ArrowRight, true) => {
-                    if let Err(err) = self.loader.load_next() {
-                        self.fail(event_loop, err.into());
-                    }
-                }
-                (KeyCode::ArrowLeft, true) => {
-                    if let Err(err) = self.loader.load_prev() {
-                        self.fail(event_loop, err.into());
-                    }
-                }
+                (KeyCode::ArrowRight, true) => self.loader.send(Command::Next),
+                (KeyCode::ArrowLeft, true) => self.loader.send(Command::Prev),
                 _ => (),
             },
             WindowEvent::MouseWheel { device_id: _, delta, phase: _ } => {

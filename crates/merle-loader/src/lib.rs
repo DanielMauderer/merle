@@ -6,9 +6,11 @@
 //! preloading of neighbours. Decoding a single file lives in `merle-photo`.
 //!
 //! Placeholder: no functionality yet.
-mod loader;
-mod error;
 mod cache;
+mod error;
+mod handle;
+mod loader;
 
 pub use crate::error::LoaderError;
+pub use crate::handle::{Command, LoaderHandle};
 pub use crate::loader::MerleLoader;
