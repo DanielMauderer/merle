@@ -10,6 +10,7 @@ mod cache;
 mod error;
 mod handle;
 mod loader;
+mod pool;
 
 pub use crate::error::LoaderError;
 pub use crate::handle::{Command, LoaderHandle};

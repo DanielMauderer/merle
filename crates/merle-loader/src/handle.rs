@@ -1,8 +1,10 @@
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::Arc;
 use std::thread;
 
+use crossbeam_channel::{Receiver, Sender, never, select, unbounded};
 use tracing::{debug, warn};
 
+use crate::pool::{self, CloseOnDrop, Decoded, JobQueue};
 use crate::{LoaderError, MerleLoader};
 
 /// A navigation request for the loader thread.
@@ -21,10 +23,12 @@ impl Command {
     }
 }
 
-/// Runs a [`MerleLoader`] on its own thread. Sending never blocks; images
-/// arrive through the loader's callback.
+/// Runs a [`MerleLoader`] on its own thread, with a worker pool decoding
+/// neighbours in parallel. Sending never blocks; images arrive through the
+/// loader's callback.
 ///
-/// Dropping the handle stops the thread after its current decode. It is not
+/// Dropping the handle stops the loader thread after its current decode,
+/// which closes the job queue so workers exit after theirs. Nothing is
 /// joined, so quitting never waits on a RAW decode.
 #[derive(Debug)]
 pub struct LoaderHandle {
@@ -32,13 +36,24 @@ pub struct LoaderHandle {
 }
 
 impl LoaderHandle {
-    /// Moves `loader` onto a new thread, shows its current image and starts
-    /// prefetching.
+    /// Starts the prefetch workers and the loader thread, which shows the
+    /// current image and queues its neighbours.
     pub fn spawn(loader: MerleLoader) -> Result<Self, LoaderError> {
-        let (tx, rx) = mpsc::channel();
+        let (tx, cmds) = unbounded();
+        let (done_tx, done) = unbounded();
+        let queue = Arc::new(JobQueue::default());
+        pool::spawn_workers(loader.workers(), &queue, loader.decoder(), &done_tx)?;
+        // Only workers may hold senders, so `done` disconnects if they all die.
+        drop(done_tx);
+
+        // Closes the queue if the loader thread exits, panics, or never starts.
+        let guard = CloseOnDrop(queue);
         thread::Builder::new()
             .name("merle-loader".into())
-            .spawn(move || run(loader, &rx))
+            .spawn(move || {
+                let guard = guard;
+                run(loader, &cmds, done, &guard.0);
+            })
             .map_err(LoaderError::Spawn)?;
         Ok(Self { tx })
     }
@@ -50,56 +65,50 @@ impl LoaderHandle {
     }
 }
 
-enum Prefetch {
-    Done,
-    Interrupted(Command),
-    Disconnected,
-}
-
-fn run(mut loader: MerleLoader, rx: &Receiver<Command>) {
+fn run(
+    mut loader: MerleLoader,
+    cmds: &Receiver<Command>,
+    mut done: Receiver<Decoded>,
+    queue: &JobQueue,
+) {
+    // Queue neighbours first so workers decode them while this thread
+    // decodes the current image.
+    loader.schedule_prefetch(queue);
     loader.show();
     loop {
-        let first = match prefetch(&mut loader, rx) {
-            Prefetch::Interrupted(cmd) => cmd,
-            Prefetch::Done => match rx.recv() {
-                Ok(cmd) => cmd,
-                Err(_) => return,
-            },
-            Prefetch::Disconnected => return,
-        };
-
-        // Coalesce everything queued up into one jump.
-        let mut offset = first.offset();
-        // On disconnect still show the target; the next recv ends the loop.
-        while let Ok(cmd) = rx.try_recv() {
-            offset += cmd.offset();
-        }
-        debug!(offset, "navigate");
-        if offset != 0 {
-            loader.step(offset);
-            loader.show();
-        }
-    }
-}
-
-/// Warms neighbours nearest first, bailing out as soon as a new command
-/// arrives so the next shown image never waits on a prefetch.
-fn prefetch(loader: &mut MerleLoader, rx: &Receiver<Command>) -> Prefetch {
-    for offset in loader.warm_order() {
-        match rx.try_recv() {
-            Ok(cmd) => return Prefetch::Interrupted(cmd),
-            Err(TryRecvError::Disconnected) => return Prefetch::Disconnected,
-            Err(TryRecvError::Empty) => loader.warm(offset),
+        select! {
+            recv(cmds) -> cmd => {
+                let Ok(cmd) = cmd else { return };
+                // Coalesce everything queued up into one jump.
+                let offset = cmd.offset() + cmds.try_iter().map(Command::offset).sum::<isize>();
+                debug!(offset, "navigate");
+                if offset != 0 {
+                    loader.step(offset);
+                    loader.schedule_prefetch(queue);
+                    loader.show();
+                }
+            }
+            recv(done) -> decoded => {
+                if let Ok((path, result)) = decoded {
+                    loader.complete(path, result);
+                } else {
+                    warn!("all prefetch workers are gone, continuing without prefetch");
+                    done = never();
+                }
+            }
         }
     }
-    Prefetch::Done
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::num::NonZeroUsize;
     use std::path::{Path, PathBuf};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    use merle_photo::MerleImage;
 
     use super::*;
 
@@ -115,22 +124,26 @@ mod tests {
         dir
     }
 
+    fn name_of(r: Result<&MerleImage, LoaderError>) -> String {
+        let Err(LoaderError::LoadImage { path, .. }) = r else { panic!("expected error") };
+        path.file_name().expect("file name").to_string_lossy().into_owned()
+    }
+
+    /// Runs the loop inline with no workers, so the shown order is deterministic.
     fn shown_names(dir: &Path, start: &str, cmds: &[Command]) -> Vec<String> {
         let shown = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&shown);
         let loader = MerleLoader::new_start_image(2, dir, start.as_ref(), move |r| {
-            let Err(LoaderError::LoadImage { path, .. }) = r else { panic!("expected error") };
-            let name = path.file_name().expect("file name").to_string_lossy().into_owned();
-            sink.lock().expect("poisoned").push(name);
+            sink.lock().expect("poisoned").push(name_of(r));
         })
         .expect("loader");
 
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = unbounded();
         for &cmd in cmds {
             tx.send(cmd).expect("send");
         }
         drop(tx);
-        run(loader, &rx);
+        run(loader, &rx, never(), &JobQueue::default());
 
         shown.lock().expect("poisoned").clone()
     }
@@ -154,5 +167,22 @@ mod tests {
         let dir = fixture("wrap", 5);
         let names = shown_names(&dir, "0.cr2", &[Command::Prev]);
         assert_eq!(names, ["0.cr2", "4.cr2"]);
+    }
+
+    #[test]
+    fn spawned_handle_shows_with_workers_running() {
+        let dir = fixture("spawn", 6);
+        let (shown_tx, shown_rx) = unbounded();
+        let loader = MerleLoader::new_start_image(2, &dir, "0.cr2".as_ref(), move |r| {
+            let _ = shown_tx.send(name_of(r));
+        })
+        .expect("loader")
+        .with_workers(NonZeroUsize::new(3).expect("non-zero"));
+
+        let handle = LoaderHandle::spawn(loader).expect("spawn");
+        let timeout = Duration::from_secs(5);
+        assert_eq!(shown_rx.recv_timeout(timeout).expect("first image"), "0.cr2");
+        handle.send(Command::Next);
+        assert_eq!(shown_rx.recv_timeout(timeout).expect("next image"), "1.cr2");
     }
 }

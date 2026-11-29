@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 merle-photo.workspace = true
 lru.workspace = true
+crossbeam-channel.workspace = true
 tracing.workspace = true
 
 [lints]

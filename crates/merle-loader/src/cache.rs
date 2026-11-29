@@ -1,13 +1,11 @@
-use std::{num::NonZeroUsize, path::PathBuf};
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
 
 use lru::LruCache;
 use merle_photo::MerleImage;
-use tracing::info;
-
-use crate::LoaderError;
 
 pub(crate) struct MerleCache {
-    loaded_items: LruCache<String, MerleImage>,
+    loaded_items: LruCache<PathBuf, MerleImage>,
 }
 
 impl MerleCache {
@@ -15,15 +13,19 @@ impl MerleCache {
         Self { loaded_items: LruCache::new(NonZeroUsize::new(cache_size).unwrap()) }
     }
 
-    pub(crate) fn request(&mut self, path_buf: &PathBuf) -> Result<&MerleImage, LoaderError> {
-        let key = String::from(path_buf.as_path().to_str().expect("dont use names like this"));
-        let f = || -> Result<MerleImage, LoaderError> {
-            info!("!!!CACHEMISS");
-            MerleImage::open(path_buf).map(MerleImage::into_rgba8).map_err(|source| {
-                LoaderError::LoadImage { path: path_buf.clone(), source: Box::new(source) }
-            })
-        };
+    /// Looks up `path` and marks it most recently used.
+    pub(crate) fn get(&mut self, path: &Path) -> Option<&MerleImage> {
+        self.loaded_items.get(path)
+    }
 
-        self.loaded_items.try_get_or_insert(key, f)
+    /// Checks for `path` without touching the LRU order.
+    pub(crate) fn contains(&self, path: &Path) -> bool {
+        self.loaded_items.contains(path)
+    }
+
+    /// Stores `image` unless `path` is already cached (a duplicate decode),
+    /// and returns the cached entry either way.
+    pub(crate) fn insert(&mut self, path: PathBuf, image: MerleImage) -> &MerleImage {
+        self.loaded_items.get_or_insert(path, || image)
     }
 }
