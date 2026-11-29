@@ -6,13 +6,14 @@
 // any later version. See the LICENSE-GPL file for the full text.
 
 //! Minimal image viewer.
-use merle_loader::MerleLoader;
-use merle_photo::{MerleImage, PhotoError};
+use merle_loader::{LoaderError, LoaderHandle, MerleLoader};
+use merle_photo::MerleImage;
 use std::env;
 use std::ffi::OsStr;
 use std::iter;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -71,17 +72,16 @@ fn start_app() -> Result<(), Error> {
         dir.push(".");
     }
 
-    let event_loop = EventLoop::<Result<MerleImage, PhotoError>>::with_user_event().build()?;
+    let event_loop =
+        EventLoop::<Result<Arc<MerleImage>, LoaderError>>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
 
-    let mut loader = MerleLoader::new(dir, move |image| {
-        let _ = proxy.send_event(Ok(image));
-    });
+    let loader = MerleLoader::new_start_image(6, &dir, &name, move |image| {
+        let _ = proxy.send_event(image);
+    })?;
 
-    loader.load_image(&name)?;
-
-    let mut app = app::App::new(loader);
+    let mut app = app::App::new(LoaderHandle::spawn(loader)?);
     info!("entering event loop");
     event_loop.run_app(&mut app)?;
     app.take_error().map_or(Ok(()), Err)

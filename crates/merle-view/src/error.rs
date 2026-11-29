@@ -1,5 +1,4 @@
 use merle_loader::LoaderError;
-use merle_photo::PhotoError;
 use std::error::Error as StdError;
 use std::fmt;
 use std::path::PathBuf;
@@ -12,7 +11,6 @@ pub enum Error {
     EventLoop(EventLoopError),
     CreateWindow(OsError),
     Gpu(GpuError),
-    Photo(PhotoError),
     Loader(LoaderError),
 }
 
@@ -24,7 +22,6 @@ impl fmt::Display for Error {
             Self::EventLoop(_) => f.write_str("event loop failed"),
             Self::CreateWindow(_) => f.write_str("cannot create window"),
             Self::Gpu(err) => err.fmt(f),
-            Self::Photo(err) => err.fmt(f),
             Self::Loader(err) => err.fmt(f),
         }
     }
@@ -37,7 +34,6 @@ impl StdError for Error {
             Self::EventLoop(err) => Some(err),
             Self::CreateWindow(err) => Some(err),
             Self::Gpu(err) => err.source(),
-            Self::Photo(err) => err.source(),
             Self::Loader(err) => err.source(),
         }
     }
@@ -58,12 +54,6 @@ impl From<OsError> for Error {
 impl From<GpuError> for Error {
     fn from(err: GpuError) -> Self {
         Self::Gpu(err)
-    }
-}
-
-impl From<PhotoError> for Error {
-    fn from(err: PhotoError) -> Self {
-        Self::Photo(err)
     }
 }
 
