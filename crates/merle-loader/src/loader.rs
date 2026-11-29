@@ -63,7 +63,7 @@ impl MerleLoader {
             files,
             file_index,
             // look ahead in both direction plus 1 for ether direction and the current image
-            cache: MerleCache::new(look_ahead_count * 2 + 3),
+            cache: MerleCache::new(look_ahead_count * 2 + 3)?,
             in_flight: HashSet::new(),
             decode,
             cb: Box::new(cb),
@@ -226,7 +226,7 @@ mod tests {
             workers: NonZeroUsize::MIN,
             files: (0..len).map(p).collect(),
             file_index: index,
-            cache: MerleCache::new(7),
+            cache: MerleCache::new(7).expect("never happens"),
             in_flight: HashSet::new(),
             decode: counting_decode,
             cb: Box::new(|_| {}),

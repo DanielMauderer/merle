@@ -8,6 +8,7 @@ use merle_photo::PhotoError;
 
 #[derive(Debug)]
 pub enum LoaderError {
+    CacheInit,
     ReadDir { path: PathBuf, source: io::Error },
     NotInDirectory { path: PathBuf },
     LoadImage { path: PathBuf, source: Box<PhotoError> },
@@ -17,6 +18,7 @@ pub enum LoaderError {
 impl fmt::Display for LoaderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::CacheInit => write!(f, "cannot create LRUCache"),
             Self::ReadDir { path, .. } => write!(f, "cannot read directory {}", path.display()),
             Self::NotInDirectory { path } => {
                 write!(f, "{} is not a supported image in its directory", path.display())
@@ -31,7 +33,7 @@ impl Error for LoaderError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ReadDir { source, .. } | Self::Spawn(source) => Some(source),
-            Self::NotInDirectory { .. } => None,
+            Self::CacheInit | Self::NotInDirectory { .. } => None,
             Self::LoadImage { source, .. } => Some(source.as_ref()),
         }
     }
