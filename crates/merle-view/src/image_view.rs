@@ -225,7 +225,7 @@ impl ImageView {
             label: Some("image_texture_bind_group"),
         }));
         self.image_dimensions = (width, height);
-        self.image_metadata = self.image_metadata.clone();
+        self.image_metadata = image.metadata.clone();
     }
 
     #[instrument(level = "trace", skip_all)]
@@ -246,7 +246,7 @@ impl ImageView {
             self.image_dimensions,
             viewport.zoom,
             viewport.center,
-            viewport.rotation,
+            viewport.rotation.then(Rotation::from_exif(self.image_metadata.orientation)),
         );
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
     }

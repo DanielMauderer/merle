@@ -28,7 +28,7 @@ fn vs_main(
     var out: VertexOutput;
     out.tex_coords = model.tex_coords;
     out.clip_position = vec4<f32>(
-        (model.position.xy * image.rotation * image.scale * image.zoom) + image.center,
+        (image.rotation * model.position.xy * image.scale * image.zoom) + image.center,
         model.position.z,
         1.0
     );

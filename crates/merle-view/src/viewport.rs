@@ -26,9 +26,9 @@ impl Rotation {
     #[must_use]
     pub fn from_exif(orientation: Option<u16>) -> Self {
         match orientation {
-            Some(8) => Self::R90,
             Some(3) => Self::R180,
-            Some(6) => Self::R270,
+            Some(6) => Self::R90,
+            Some(8) => Self::R270,
             _ => Self::R0,
         }
     }
