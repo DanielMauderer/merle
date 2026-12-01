@@ -23,19 +23,22 @@ impl Rotation {
     /// Maps the EXIF Orientation tag (0x0112) to the clockwise rotation needed
     /// to display the image upright. Missing, mirrored (2, 4, 5, 7) and
     /// invalid values fall back to `R0`.
+    #[must_use]
     pub fn from_exif(orientation: Option<u16>) -> Self {
         match orientation {
-            Some(6) => Self::R90,
+            Some(8) => Self::R90,
             Some(3) => Self::R180,
-            Some(8) => Self::R270,
+            Some(6) => Self::R270,
             _ => Self::R0,
         }
     }
 
+    #[must_use]
     pub fn quarter_turns(self) -> u8 {
         self as u8
     }
 
+    #[must_use]
     pub fn degrees(self) -> u16 {
         u16::from(self.quarter_turns()) * 90
     }
@@ -50,6 +53,7 @@ impl Rotation {
     /// that rotates the quad positions clockwise on screen in y-up NDC.
     /// Applied to positions, not texture coordinates — on UVs (y-down) it
     /// would rotate the other way.
+    #[must_use]
     pub fn to_matrix(self) -> [[f32; 2]; 2] {
         match self {
             Self::R0 => [[1.0, 0.0], [0.0, 1.0]],
@@ -60,6 +64,7 @@ impl Rotation {
     }
 
     /// True for 90° and 270°, where width and height trade places.
+    #[must_use]
     pub fn swaps_dims(self) -> bool {
         matches!(self, Self::R90 | Self::R270)
     }
@@ -75,7 +80,7 @@ pub struct Viewport {
 
 impl Viewport {
     #[instrument(level = "trace", skip(self,))]
-    pub fn rotate(&mut self, direction: RotationDirection) {
+    pub fn rotate(&mut self, direction: &RotationDirection) {
         let step = match direction {
             RotationDirection::Left => Rotation::R270,
             RotationDirection::Right => Rotation::R90,
@@ -296,22 +301,22 @@ mod tests {
     #[test]
     fn rotate_right_is_clockwise_quarter_turn() {
         let mut vp = Viewport::default();
-        vp.rotate(RotationDirection::Right);
+        vp.rotate(&RotationDirection::Right);
         assert_eq!(vp.rotation, Rotation::R90);
     }
 
     #[test]
     fn rotate_left_is_counter_clockwise_quarter_turn() {
         let mut vp = Viewport::default();
-        vp.rotate(RotationDirection::Left);
+        vp.rotate(&RotationDirection::Left);
         assert_eq!(vp.rotation, Rotation::R270);
     }
 
     #[test]
     fn rotate_left_then_right_is_net_zero() {
         let mut vp = Viewport::default();
-        vp.rotate(RotationDirection::Left);
-        vp.rotate(RotationDirection::Right);
+        vp.rotate(&RotationDirection::Left);
+        vp.rotate(&RotationDirection::Right);
         assert_eq!(vp.rotation, Rotation::R0);
     }
 
@@ -320,8 +325,8 @@ mod tests {
         let mut left = Viewport::default();
         let mut right = Viewport::default();
         for _ in 0..4 {
-            left.rotate(RotationDirection::Left);
-            right.rotate(RotationDirection::Right);
+            left.rotate(&RotationDirection::Left);
+            right.rotate(&RotationDirection::Right);
         }
         assert_eq!(left.rotation, Rotation::R0);
         assert_eq!(right.rotation, Rotation::R0);
@@ -335,7 +340,7 @@ mod tests {
             center: (0.3, -0.4),
             rotation: Rotation::R0,
         };
-        vp.rotate(RotationDirection::Right);
+        vp.rotate(&RotationDirection::Right);
         assert_eq!(vp.target_size, (800, 600));
         assert_eq!(vp.zoom, 2.5);
         assert_eq!(vp.center, (0.3, -0.4));

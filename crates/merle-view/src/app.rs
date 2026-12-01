@@ -2,7 +2,7 @@ use crate::error::{Error, GpuError};
 use crate::gpu::Gpu;
 use crate::image_view::ImageView;
 use crate::input::Pointer;
-use crate::viewport::{RotationDirection, Viewport};
+use crate::viewport::{Rotation, RotationDirection, Viewport};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
@@ -53,6 +53,7 @@ impl State {
 
     pub fn set_image(&mut self, image: &MerleImage) {
         self.image_view.set_image(&self.gpu.device, &self.gpu.queue, image);
+        self.viewport.rotation = Rotation::from_exif(image.metadata.orientation);
         self.window.request_redraw();
     }
 
@@ -62,7 +63,7 @@ impl State {
         self.window.request_redraw();
     }
 
-    pub fn rotate(&mut self, direction: RotationDirection) {
+    pub fn rotate(&mut self, direction: &RotationDirection) {
         self.viewport.rotate(direction);
         self.window.request_redraw();
     }
@@ -185,8 +186,8 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                 (KeyCode::KeyD, true) => state.move_relative((-0.1, 0.0)),
                 (KeyCode::KeyR, true) => state.reset(),
                 (KeyCode::KeyC, true) => state.center(),
-                (KeyCode::KeyZ, true) => state.rotate(RotationDirection::Left),
-                (KeyCode::KeyX, true) => state.rotate(RotationDirection::Right),
+                (KeyCode::KeyZ, true) => state.rotate(&RotationDirection::Left),
+                (KeyCode::KeyX, true) => state.rotate(&RotationDirection::Right),
                 (KeyCode::ArrowRight, true) => self.loader.send(Command::Next),
                 (KeyCode::ArrowLeft, true) => self.loader.send(Command::Prev),
                 _ => (),
