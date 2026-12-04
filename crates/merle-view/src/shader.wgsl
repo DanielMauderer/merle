@@ -14,6 +14,7 @@ struct ImageUniform {
     scale: vec2<f32>,
     zoom: f32,
     _pad: f32,
+    rotation: mat2x2<f32>,
     center: vec2<f32>,
 };
 
@@ -26,7 +27,11 @@ fn vs_main(
 ) -> VertexOutput {
     var out: VertexOutput;
     out.tex_coords = model.tex_coords;
-    out.clip_position = vec4<f32>((model.position.xy * image.scale * image.zoom) + image.center, model.position.z, 1.0);
+    out.clip_position = vec4<f32>(
+        (image.rotation * model.position.xy * image.scale * image.zoom) + image.center,
+        model.position.z,
+        1.0
+    );
     return out;
 }
 

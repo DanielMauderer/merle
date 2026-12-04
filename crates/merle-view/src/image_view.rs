@@ -1,8 +1,8 @@
-use merle_photo::MerleImage;
+use merle_photo::{MerleImage, MerleMetaData};
 use tracing::{debug, debug_span, instrument};
 use wgpu::util::DeviceExt;
 
-use crate::viewport::Viewport;
+use crate::viewport::{Rotation, Viewport};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -49,18 +49,29 @@ struct ImageUniform {
     scale: [f32; 2],
     zoom: f32,
     _pad: f32,
+    rotation: [[f32; 2]; 2],
     center: [f32; 2],
 }
 
 impl ImageUniform {
     #[instrument(name = "ImageUniform::new", level = "trace")]
     #[expect(clippy::cast_possible_truncation, reason = "GPU needs f32 values")]
-    fn new(target: (u32, u32), image: (u32, u32), zoom: f64, center: (f64, f64)) -> Self {
-        let scale = aspect_scale(target, image);
+    fn new(
+        target: (u32, u32),
+        image: (u32, u32),
+        zoom: f64,
+        center: (f64, f64),
+        rotation: Rotation,
+    ) -> Self {
+        let scale = match rotation {
+            Rotation::R0 | Rotation::R180 => aspect_scale(target, image),
+            Rotation::R90 | Rotation::R270 => aspect_scale(target, (image.1, image.0)),
+        };
         Self {
             scale: [scale[0] as f32, scale[1] as f32],
             zoom: zoom as f32,
             _pad: 0.0,
+            rotation: rotation.to_matrix(),
             center: [center.0 as f32, center.1 as f32],
         }
     }
@@ -90,6 +101,7 @@ pub struct ImageView {
     uniform_bind_group: wgpu::BindGroup,
     texture_bind_group: Option<wgpu::BindGroup>,
     image_dimensions: (u32, u32),
+    image_metadata: Option<MerleMetaData>,
 }
 
 impl ImageView {
@@ -112,7 +124,13 @@ impl ImageView {
 
         let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Image Uniform Buffer"),
-            contents: bytemuck::cast_slice(&[ImageUniform::new((0, 0), (0, 0), 1.0, (0.0, 0.0))]),
+            contents: bytemuck::cast_slice(&[ImageUniform::new(
+                (0, 0),
+                (0, 0),
+                1.0,
+                (0.0, 0.0),
+                Rotation::default(),
+            )]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let uniform_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -150,6 +168,7 @@ impl ImageView {
             uniform_bind_group,
             texture_bind_group: None,
             image_dimensions: (0, 0),
+            image_metadata: None,
         }
     }
 
@@ -206,6 +225,7 @@ impl ImageView {
             label: Some("image_texture_bind_group"),
         }));
         self.image_dimensions = (width, height);
+        self.image_metadata.clone_from(&image.metadata);
     }
 
     #[instrument(level = "trace", skip_all)]
@@ -221,11 +241,16 @@ impl ImageView {
     }
 
     pub fn write_uniform(&self, queue: &wgpu::Queue, viewport: &Viewport) {
+        let mut orientation = None;
+        if let Some(meta) = &self.image_metadata {
+            orientation = meta.orientation;
+        }
         let uniform = ImageUniform::new(
             viewport.target_size,
             self.image_dimensions,
             viewport.zoom,
             viewport.center,
+            viewport.rotation.then(Rotation::from_exif(orientation)),
         );
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
     }

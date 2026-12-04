@@ -12,6 +12,7 @@ pub enum PhotoError {
     Read { path: PathBuf, source: io::Error },
     Decode { path: PathBuf, source: Box<RawlerError> },
     Preview { path: PathBuf, source: Box<RawlerError> },
+    Metadata { path: PathBuf, source: Box<RawlerError> },
     NoPreview { path: PathBuf },
 }
 
@@ -23,6 +24,9 @@ impl fmt::Display for PhotoError {
             Self::Preview { path, .. } => {
                 write!(f, "cannot extract preview from {}", path.display())
             }
+            Self::Metadata { path, .. } => {
+                write!(f, "cannot extract Metadata from {}", path.display())
+            }
             Self::NoPreview { path } => write!(f, "{} has no embedded preview", path.display()),
         }
     }
@@ -32,7 +36,9 @@ impl Error for PhotoError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Read { source, .. } => Some(source),
-            Self::Decode { source, .. } | Self::Preview { source, .. } => Some(source.as_ref()),
+            Self::Decode { source, .. }
+            | Self::Preview { source, .. }
+            | Self::Metadata { source, .. } => Some(source.as_ref()),
             Self::NoPreview { .. } => None,
         }
     }
