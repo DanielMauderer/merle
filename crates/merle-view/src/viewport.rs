@@ -6,8 +6,6 @@ pub enum RotationDirection {
     Right,
 }
 
-/// Clockwise rotation in quarter turns. Mirrored EXIF orientations are not
-/// supported (yet).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Rotation {
     #[default]
@@ -20,9 +18,6 @@ pub enum Rotation {
 impl Rotation {
     const ALL: [Self; 4] = [Self::R0, Self::R90, Self::R180, Self::R270];
 
-    /// Maps the EXIF Orientation tag (0x0112) to the clockwise rotation needed
-    /// to display the image upright. Missing, mirrored (2, 4, 5, 7) and
-    /// invalid values fall back to `R0`.
     #[must_use]
     pub fn from_exif(orientation: Option<u16>) -> Self {
         match orientation {
@@ -43,16 +38,11 @@ impl Rotation {
         u16::from(self.quarter_turns()) * 90
     }
 
-    /// Apply `other` after `self`.
     #[must_use]
     pub fn then(self, other: Self) -> Self {
         Self::ALL[usize::from((self.quarter_turns() + other.quarter_turns()) % 4)]
     }
 
-    /// Column-major 2×2 matrix (`[col0, col1]`, matching WGSL `mat2x2<f32>`)
-    /// that rotates the quad positions clockwise on screen in y-up NDC.
-    /// Applied to positions, not texture coordinates — on UVs (y-down) it
-    /// would rotate the other way.
     #[must_use]
     pub fn to_matrix(self) -> [[f32; 2]; 2] {
         match self {
@@ -63,7 +53,6 @@ impl Rotation {
         }
     }
 
-    /// True for 90° and 270°, where width and height trade places.
     #[must_use]
     pub fn swaps_dims(self) -> bool {
         matches!(self, Self::R90 | Self::R270)
