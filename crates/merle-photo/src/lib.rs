@@ -36,7 +36,7 @@ pub struct MerleMetaData {
 #[derive(Debug, Clone, Default)]
 pub struct MerleImage {
     pub preview_image: DynamicImage,
-    pub metadata: MerleMetaData,
+    pub metadata: Option<MerleMetaData>,
 }
 
 impl MerleImage {
@@ -79,7 +79,7 @@ impl MerleImage {
             lens_make: raw_metadata.exif.lens_make,
             lens_model: raw_metadata.exif.lens_model,
         };
-        Ok(Self { preview_image, metadata })
+        Ok(Self { preview_image, metadata: Some(metadata) })
     }
 
     #[must_use]
