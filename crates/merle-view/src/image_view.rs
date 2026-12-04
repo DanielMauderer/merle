@@ -101,7 +101,7 @@ pub struct ImageView {
     uniform_bind_group: wgpu::BindGroup,
     texture_bind_group: Option<wgpu::BindGroup>,
     image_dimensions: (u32, u32),
-    image_metadata: MerleMetaData,
+    image_metadata: Option<MerleMetaData>,
 }
 
 impl ImageView {
@@ -168,7 +168,7 @@ impl ImageView {
             uniform_bind_group,
             texture_bind_group: None,
             image_dimensions: (0, 0),
-            image_metadata: MerleMetaData::default(),
+            image_metadata: None,
         }
     }
 
@@ -241,12 +241,16 @@ impl ImageView {
     }
 
     pub fn write_uniform(&self, queue: &wgpu::Queue, viewport: &Viewport) {
+        let mut orientation = None;
+        if let Some(meta) = &self.image_metadata {
+            orientation = meta.orientation;
+        }
         let uniform = ImageUniform::new(
             viewport.target_size,
             self.image_dimensions,
             viewport.zoom,
             viewport.center,
-            viewport.rotation.then(Rotation::from_exif(self.image_metadata.orientation)),
+            viewport.rotation.then(Rotation::from_exif(orientation)),
         );
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
     }
