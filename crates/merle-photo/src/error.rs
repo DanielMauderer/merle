@@ -36,7 +36,9 @@ impl Error for PhotoError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Read { source, .. } => Some(source),
-            Self::Decode { source, .. } | Self::Preview { source, .. } | Self::Metadata { source, .. }=> Some(source.as_ref()),
+            Self::Decode { source, .. }
+            | Self::Preview { source, .. }
+            | Self::Metadata { source, .. } => Some(source.as_ref()),
             Self::NoPreview { .. } => None,
         }
     }

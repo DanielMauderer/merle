@@ -2,7 +2,7 @@ use crate::error::{Error, GpuError};
 use crate::gpu::Gpu;
 use crate::image_view::ImageView;
 use crate::input::Pointer;
-use crate::viewport::{Rotation, RotationDirection, Viewport};
+use crate::viewport::{RotationDirection, Viewport};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
