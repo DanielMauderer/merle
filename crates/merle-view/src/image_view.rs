@@ -225,7 +225,7 @@ impl ImageView {
             label: Some("image_texture_bind_group"),
         }));
         self.image_dimensions = (width, height);
-        self.image_metadata = image.metadata.clone();
+        self.image_metadata.clone_from(&image.metadata);
     }
 
     #[instrument(level = "trace", skip_all)]
