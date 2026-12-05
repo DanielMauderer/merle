@@ -5,10 +5,10 @@ use winit::{event_loop::OwnedDisplayHandle, window::Window};
 
 #[derive(Debug)]
 pub struct Gpu {
-    surface: wgpu::Surface<'static>,
+    pub surface: wgpu::Surface<'static>,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
+    pub config: wgpu::SurfaceConfiguration,
     is_surface_configured: bool,
 }
 
@@ -123,7 +123,7 @@ impl Gpu {
     }
 }
 
-fn surface_config(
+pub fn surface_config(
     caps: &wgpu::SurfaceCapabilities,
     width: u32,
     height: u32,

@@ -1,5 +1,5 @@
 use merle_photo::{MerleImage, MerleMetaData};
-use tracing::{debug, debug_span, instrument};
+use tracing::{debug, debug_span, info, instrument};
 use wgpu::util::DeviceExt;
 
 use crate::viewport::{Rotation, Viewport};
@@ -253,6 +253,32 @@ impl ImageView {
             viewport.rotation.then(Rotation::from_exif(orientation)),
         );
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+    }
+
+    pub fn metadata_string(&self) -> String {
+        let mut meta_string = String::from("");
+        if let Some(meta) = &self.image_metadata {
+        info!("{:?}", meta );
+            if let Some(iso) = meta.iso_speed {
+                meta_string += &format!("iso: {iso}\n");
+            }
+            if let Some(shutter) = meta.shutter_speed_value {
+                meta_string += &format!("shutter: {shutter}\n");
+            }
+            if let Some(exposure) = meta.exposure_time {
+                meta_string += &format!("exposure: {exposure}\n");
+            }
+            if let Some(f) = meta.fnumber {
+                meta_string += &format!("f: {f}\n");
+            }
+            if let Some(lense) = &meta.lens_model {
+                meta_string += &format!("lense: {lense}\n");
+            }
+            if let Some(focal_length) = meta.focal_length {
+                meta_string += &format!("focal_length: {focal_length}\n");
+            }
+        }
+        meta_string
     }
 }
 

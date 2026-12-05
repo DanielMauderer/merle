@@ -3,10 +3,18 @@ use crate::gpu::Gpu;
 use crate::image_view::ImageView;
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
+use glyphon::{
+    Buffer, Cache, Family, FontSystem, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
+    TextBounds, TextRenderer,
+};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
 use tracing::instrument;
+use wgpu::{
+    CommandEncoderDescriptor, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor,
+    TextureFormat,
+};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
     application::ApplicationHandler,
@@ -16,13 +24,20 @@ use winit::{
     window::Window,
 };
 
-#[derive(Debug)]
 pub struct State {
-    window: Arc<Window>,
+    font_system: FontSystem,
+    swash_cache: SwashCache,
+    font_viewport: glyphon::Viewport,
+    atlas: glyphon::TextAtlas,
+    text_renderer: glyphon::TextRenderer,
+    text_buffer: glyphon::Buffer,
+
     gpu: Gpu,
     image_view: ImageView,
     pointer: Pointer,
     viewport: Viewport,
+
+    window: Arc<Window>,
 }
 
 impl State {
@@ -32,7 +47,39 @@ impl State {
         let image_view = ImageView::new(&gpu.device, gpu.format());
 
         let size = window.inner_size();
+
+        let scale_factor = window.scale_factor();
+        let swapchain_format = TextureFormat::Bgra8UnormSrgb;
+
+        let mut font_system = FontSystem::new();
+        let swash_cache = SwashCache::new();
+        let cache = Cache::new(&gpu.device);
+        let font_viewport = glyphon::Viewport::new(&gpu.device, &cache);
+        let mut atlas = TextAtlas::new(&gpu.device, &gpu.queue, &cache, swapchain_format);
+        let text_renderer =
+            TextRenderer::new(&mut atlas, &gpu.device, wgpu::MultisampleState::default(), None);
+        let mut text_buffer = Buffer::new(&mut font_system, glyphon::Metrics::new(30.0, 42.0));
+
+        let physical_width = (size.width as f64 * scale_factor) as f32;
+        let physical_height = (size.height as f64 * scale_factor) as f32;
+
+        text_buffer.set_size(Some(physical_width), Some(physical_height));
+        text_buffer.set_text(
+            "Hello world! 👋\nThis is rendered with 🦅 glyphon 🦁\nThe text below should be partially clipped.\na b c d e f g h i j k l m n o p q r s t u v w x y z",
+            &glyphon::Attrs::new().family(Family::SansSerif),
+            Shaping::Advanced,
+            None,
+        );
+        text_buffer.shape_until_scroll(&mut font_system, false);
+
         let mut state = Self {
+            font_system,
+            swash_cache,
+            font_viewport,
+            atlas,
+            text_renderer,
+            text_buffer,
+
             window,
             gpu,
             image_view,
@@ -89,7 +136,44 @@ impl State {
 
     pub fn render(&mut self) -> Result<(), GpuError> {
         self.image_view.write_uniform(&self.gpu.queue, &self.viewport);
-        self.gpu.render(|render_pass| self.image_view.draw(render_pass))
+        self.font_viewport.update(
+            &self.gpu.queue,
+            Resolution { width: self.gpu.config.width, height: self.gpu.config.height },
+        );
+
+        self.text_buffer.set_text(
+            &self.image_view.metadata_string(),
+            &glyphon::Attrs::new().family(Family::SansSerif),
+            Shaping::Advanced,
+            None,
+        );
+        self.text_buffer.shape_until_scroll(&mut self.font_system, false);
+
+        self.text_renderer
+            .prepare(
+                &self.gpu.device,
+                &self.gpu.queue,
+                &mut self.font_system,
+                &mut self.atlas,
+                &self.font_viewport,
+                [TextArea {
+                    buffer: &self.text_buffer,
+                    left: 10.0,
+                    top: 10.0,
+                    scale: 1.0,
+                    bounds: TextBounds { left: 0, top: 0, right: 600, bottom: 160 },
+                    default_color: glyphon::Color::rgb(255, 255, 255),
+                    custom_glyphs: &[],
+                }],
+                &mut self.swash_cache,
+            )
+            .unwrap();
+
+        self.atlas.trim();
+        self.gpu.render(|render_pass| {
+            self.image_view.draw(render_pass);
+            self.text_renderer.render(&self.atlas, &self.font_viewport, render_pass);
+        })
     }
 
     pub fn update_mouse_position(&mut self, pixels: (f64, f64)) {
@@ -100,7 +184,6 @@ impl State {
     }
 }
 
-#[derive(Debug)]
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
