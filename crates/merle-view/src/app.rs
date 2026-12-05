@@ -161,7 +161,7 @@ impl State {
                     left: 10.0,
                     top: 10.0,
                     scale: 1.0,
-                    bounds: TextBounds { left: 0, top: 0, right: 600, bottom: 160 },
+                    bounds: TextBounds::default(),
                     default_color: glyphon::Color::rgb(255, 255, 255),
                     custom_glyphs: &[],
                 }],
