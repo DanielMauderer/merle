@@ -63,6 +63,9 @@ impl State {
 
     pub fn set_image(&mut self, image: &MerleImage) {
         self.image_view.set_image(&self.gpu.device, &self.gpu.queue, image);
+        if let Some(metadata) = &image.metadata {
+            self.info_view.set_metadata(metadata);
+        }
         self.window.request_redraw();
     }
 
