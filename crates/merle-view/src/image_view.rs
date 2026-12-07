@@ -101,7 +101,7 @@ pub struct ImageView {
     uniform_bind_group: wgpu::BindGroup,
     texture_bind_group: Option<wgpu::BindGroup>,
     image_dimensions: (u32, u32),
-    image_metadata: Option<MerleMetaData>,
+    rotation: Rotation,
 }
 
 impl ImageView {
@@ -168,7 +168,7 @@ impl ImageView {
             uniform_bind_group,
             texture_bind_group: None,
             image_dimensions: (0, 0),
-            image_metadata: None,
+            rotation: Rotation::default(),
         }
     }
 
@@ -225,7 +225,6 @@ impl ImageView {
             label: Some("image_texture_bind_group"),
         }));
         self.image_dimensions = (width, height);
-        self.image_metadata.clone_from(&image.metadata);
     }
 
     #[instrument(level = "trace", skip_all)]
@@ -241,44 +240,14 @@ impl ImageView {
     }
 
     pub fn write_uniform(&self, queue: &wgpu::Queue, viewport: &Viewport) {
-        let mut orientation = None;
-        if let Some(meta) = &self.image_metadata {
-            orientation = meta.orientation;
-        }
         let uniform = ImageUniform::new(
             viewport.target_size,
             self.image_dimensions,
             viewport.zoom,
             viewport.center,
-            viewport.rotation.then(Rotation::from_exif(orientation)),
+            viewport.rotation.then(self.rotation),
         );
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
-    }
-
-    pub fn metadata_string(&self) -> String {
-        let mut meta_string = String::from("");
-        if let Some(meta) = &self.image_metadata {
-        info!("{:?}", meta );
-            if let Some(iso) = meta.iso_speed {
-                meta_string += &format!("iso: {iso}\n");
-            }
-            if let Some(shutter) = meta.shutter_speed_value {
-                meta_string += &format!("shutter: {shutter}\n");
-            }
-            if let Some(exposure) = meta.exposure_time {
-                meta_string += &format!("exposure: {exposure}\n");
-            }
-            if let Some(f) = meta.fnumber {
-                meta_string += &format!("f: {f}\n");
-            }
-            if let Some(lense) = &meta.lens_model {
-                meta_string += &format!("lense: {lense}\n");
-            }
-            if let Some(focal_length) = meta.focal_length {
-                meta_string += &format!("focal_length: {focal_length}\n");
-            }
-        }
-        meta_string
     }
 }
 
