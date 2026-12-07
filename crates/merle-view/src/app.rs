@@ -18,6 +18,7 @@ use winit::{
     window::Window,
 };
 
+#[derive(Debug)]
 pub struct State {
     show_info: bool,
 
@@ -35,7 +36,7 @@ impl State {
     pub async fn new(window: Arc<Window>, display: OwnedDisplayHandle) -> Result<Self, GpuError> {
         let gpu = Gpu::new(Arc::clone(&window), display).await?;
         let image_view = ImageView::new(&gpu.device, gpu.format());
-        let info_view = InfoView::new(Arc::clone(&window), &gpu);
+        let info_view = InfoView::new(&window, &gpu);
         let size = window.inner_size();
 
         let mut state = Self {
@@ -104,14 +105,16 @@ impl State {
     pub fn render(&mut self) -> Result<(), GpuError> {
         self.image_view.write_uniform(&self.gpu.queue, &self.viewport);
         if self.show_info {
-            self.info_view.prepare(&self.gpu);
+            self.info_view.prepare(&self.gpu)?;
         }
+        let mut text_result = Ok(());
         self.gpu.render(|render_pass| {
             self.image_view.draw(render_pass);
             if self.show_info {
-                self.info_view.draw(render_pass);
+                text_result = self.info_view.draw(render_pass);
             }
-        })
+        })?;
+        text_result
     }
 
     pub fn update_mouse_position(&mut self, pixels: (f64, f64)) {
@@ -122,6 +125,7 @@ impl State {
     }
 }
 
+#[derive(Debug)]
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
