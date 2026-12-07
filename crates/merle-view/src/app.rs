@@ -103,6 +103,9 @@ impl State {
 
     pub fn render(&mut self) -> Result<(), GpuError> {
         self.image_view.write_uniform(&self.gpu.queue, &self.viewport);
+        if self.show_info {
+            self.info_view.prepare(&self.gpu);
+        }
         self.gpu.render(|render_pass| {
             self.image_view.draw(render_pass);
             if self.show_info {

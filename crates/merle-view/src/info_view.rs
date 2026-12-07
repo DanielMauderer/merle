@@ -60,14 +60,15 @@ impl InfoView {
         }
     }
 
-    pub fn draw(&self, render_pass: &mut wgpu::RenderPass<'_>) {
+    pub fn prepare(&mut self, gpu: &Gpu) {
         self.font_viewport.update(
-            &self.gpu.queue,
-            Resolution { width: self.gpu.config.width, height: self.gpu.config.height },
+            &gpu.queue,
+            Resolution { width: gpu.config.width, height: gpu.config.height },
         );
 
+        let text = self.metadata_string();
         self.text_buffer.set_text(
-            &self.metadata_string(),
+            &text,
             &glyphon::Attrs::new().family(Family::SansSerif),
             Shaping::Advanced,
             None,
@@ -76,8 +77,8 @@ impl InfoView {
 
         self.text_renderer
             .prepare(
-                &self.gpu.device,
-                &self.gpu.queue,
+                &gpu.device,
+                &gpu.queue,
                 &mut self.font_system,
                 &mut self.atlas,
                 &self.font_viewport,
@@ -95,6 +96,9 @@ impl InfoView {
             .unwrap();
 
         self.atlas.trim();
+    }
+
+    pub fn draw(&self, render_pass: &mut wgpu::RenderPass<'_>) {
         self.text_renderer.render(&self.atlas, &self.font_viewport, render_pass);
     }
 
