@@ -122,7 +122,7 @@ impl MerleLoader {
             self.awaiting = Some(path.clone());
             return;
         }
-        let result = pool::decode_guarded(self.decode, path)
+        let result = pool::decode_guarded(self.decode, path, all_cores())
             .map(|image| self.cache.insert(path.clone(), image));
         (self.cb)(result);
     }
@@ -237,18 +237,20 @@ fn cache_capacity(look_ahead_count: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(look_ahead_count.saturating_mul(2).saturating_add(2))
 }
 
-fn default_workers() -> NonZeroUsize {
-    thread::available_parallelism()
-        .ok()
-        .and_then(|n| NonZeroUsize::new(n.get() - 1))
-        .unwrap_or(NonZeroUsize::MIN)
+/// Every core: the budget of the inline decode the user is waiting on.
+fn all_cores() -> NonZeroUsize {
+    thread::available_parallelism().unwrap_or(NonZeroUsize::MIN)
 }
 
-fn decode(path: &Path) -> Result<MerleImage, LoaderError> {
+/// One prefetch worker per core, leaving one for the loader thread.
+fn default_workers() -> NonZeroUsize {
+    NonZeroUsize::new(all_cores().get() - 1).unwrap_or(NonZeroUsize::MIN)
+}
+
+fn decode(path: &Path, threads: NonZeroUsize) -> Result<MerleImage, LoaderError> {
     info!(path = %path.display(), "decode");
-    MerleImage::open(path).map(MerleImage::into_rgba8).map_err(|source| LoaderError::LoadImage {
-        path: path.to_owned(),
-        source: Box::new(source),
+    MerleImage::open(path).map(|image| image.into_rgba8(threads)).map_err(|source| {
+        LoaderError::LoadImage { path: path.to_owned(), source: Box::new(source) }
     })
 }
 
@@ -283,7 +285,7 @@ mod tests {
 
     /// Succeeds instantly and counts calls on the current thread.
     #[allow(clippy::unnecessary_wraps)] // must match `Decoder`
-    fn counting_decode(_: &Path) -> Result<MerleImage, LoaderError> {
+    fn counting_decode(_: &Path, _: NonZeroUsize) -> Result<MerleImage, LoaderError> {
         DECODES.with(|d| d.set(d.get() + 1));
         Ok(MerleImage::default())
     }

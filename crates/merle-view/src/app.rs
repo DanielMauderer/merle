@@ -132,14 +132,13 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             Ok(window) => Arc::new(window),
             Err(err) => return self.fail(event_loop, err.into()),
         };
-        let mut state =
-            match pollster::block_on(State::new(window, event_loop.owned_display_handle())) {
-                Ok(state) => state,
-                Err(err) => return self.fail(event_loop, err.into()),
-            };
-        if let Some(image) = self.pending.take() {
-            state.set_image(&image);
-        }
+        let state = match pollster::block_on(State::new(window, event_loop.owned_display_handle()))
+        {
+            Ok(state) => state,
+            Err(err) => return self.fail(event_loop, err.into()),
+        };
+        // An image that is already decoded waits for the first redraw, so
+        // the window is shown before its texture upload.
         self.state = Some(state);
     }
 
@@ -171,7 +170,11 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             WindowEvent::Resized(size) => state.resize(size.width, size.height),
             WindowEvent::RedrawRequested => {
                 if let Err(err) = state.render() {
-                    self.fail(event_loop, err.into());
+                    return self.fail(event_loop, err.into());
+                }
+                // After the first frame is presented; this requests the next.
+                if let Some(image) = self.pending.take() {
+                    state.set_image(&image);
                 }
             }
             WindowEvent::KeyboardInput {

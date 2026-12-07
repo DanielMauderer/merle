@@ -71,10 +71,8 @@ fn run(
     mut done: Receiver<Decoded>,
     queue: &JobQueue,
 ) {
-    // Queue neighbours first so workers decode them while this thread
-    // decodes the current image.
-    loader.schedule_prefetch(queue);
     loader.show();
+    loader.schedule_prefetch(queue);
     loop {
         select! {
             recv(cmds) -> cmd => {
