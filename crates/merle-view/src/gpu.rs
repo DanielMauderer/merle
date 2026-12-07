@@ -123,6 +123,7 @@ impl Gpu {
     }
 }
 
+#[must_use]
 pub fn surface_config(
     caps: &wgpu::SurfaceCapabilities,
     width: u32,

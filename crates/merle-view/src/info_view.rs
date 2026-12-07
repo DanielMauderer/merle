@@ -42,7 +42,7 @@ impl InfoView {
 
         text_buffer.set_size(Some(physical_width), Some(physical_height));
         text_buffer.set_text(
-            "Hello world! 👋\nThis is rendered with 🦅 glyphon 🦁\nThe text below should be partially clipped.\na b c d e f g h i j k l m n o p q r s t u v w x y z",
+            "info",
             &glyphon::Attrs::new().family(Family::SansSerif),
             Shaping::Advanced,
             None,
@@ -60,11 +60,13 @@ impl InfoView {
         }
     }
 
+    pub fn set_metadata(&mut self, metadata: &MerleMetaData){
+        self.image_metadata = Some(metadata.clone());
+    }
+
     pub fn prepare(&mut self, gpu: &Gpu) {
-        self.font_viewport.update(
-            &gpu.queue,
-            Resolution { width: gpu.config.width, height: gpu.config.height },
-        );
+        self.font_viewport
+            .update(&gpu.queue, Resolution { width: gpu.config.width, height: gpu.config.height });
 
         let text = self.metadata_string();
         self.text_buffer.set_text(

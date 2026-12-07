@@ -1,5 +1,5 @@
-use merle_photo::{MerleImage, MerleMetaData};
-use tracing::{debug, debug_span, info, instrument};
+use merle_photo::MerleImage;
+use tracing::{debug, debug_span, instrument};
 use wgpu::util::DeviceExt;
 
 use crate::viewport::{Rotation, Viewport};
