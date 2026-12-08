@@ -82,8 +82,9 @@ fn run(
                 debug!(offset, "navigate");
                 if offset != 0 {
                     loader.step(offset);
-                    loader.schedule_prefetch(queue);
+                    loader.retarget(queue);
                     loader.show();
+                    loader.schedule_prefetch(queue);
                 }
             }
             recv(done) -> decoded => {

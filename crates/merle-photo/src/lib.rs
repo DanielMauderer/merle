@@ -11,9 +11,9 @@
 pub use crate::error::PhotoError;
 use image::{DynamicImage, GenericImageView, RgbaImage};
 use std::borrow::Cow;
-use std::num::NonZero;
+use std::num::NonZeroUsize;
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::OnceLock;
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
@@ -21,7 +21,11 @@ mod error;
 
 /// Building a `RawLoader` parses rawler's whole camera database, which costs
 /// tens of milliseconds, so it is done once per process instead of per file.
-static RAW_LOADER: LazyLock<rawler::RawLoader> = LazyLock::new(rawler::RawLoader::new);
+static RAW_LOADER: OnceLock<rawler::RawLoader> = OnceLock::new();
+
+fn raw_loader() -> &'static rawler::RawLoader {
+    RAW_LOADER.get_or_init(|| debug_span!("raw_loader_init").in_scope(rawler::RawLoader::new))
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct MerleMetaData {
@@ -47,7 +51,7 @@ pub struct MerleImage {
 impl MerleImage {
     #[instrument(skip_all, fields(path = %path.display(), width = field::Empty, height = field::Empty))]
     pub fn open(path: &Path) -> Result<Self, PhotoError> {
-        let loader = debug_span!("raw_loader").in_scope(|| &*RAW_LOADER);
+        let loader = raw_loader();
         let source = debug_span!("raw_source")
             .in_scope(|| rawler::rawsource::RawSource::new_lazy(path))
             .map_err(|source| PhotoError::Read { path: path.to_owned(), source })?;
@@ -96,7 +100,7 @@ impl MerleImage {
     /// when other decodes already keep the cores busy.
     #[must_use]
     #[instrument(skip_all)]
-    pub fn into_rgba8(mut self, threads: NonZero<usize>) -> Self {
+    pub fn into_rgba8(mut self, threads: NonZeroUsize) -> Self {
         if !matches!(self.preview_image, DynamicImage::ImageRgba8(_)) {
             self.preview_image = to_rgba8(&self.preview_image, threads).into();
         }
@@ -104,10 +108,9 @@ impl MerleImage {
     }
 
     #[must_use]
-    pub fn rgba8(&self, max_dim: u32) -> Cow<'_, RgbaImage> {
+    pub fn rgba8(&self, max_dim: u32, threads: NonZeroUsize) -> Cow<'_, RgbaImage> {
         let (width, height) = self.dimensions();
         let fits = width <= max_dim && height <= max_dim;
-        let threads = all_cores();
         match &self.preview_image {
             DynamicImage::ImageRgba8(rgba) if fits => Cow::Borrowed(rgba),
             preview if fits => Cow::Owned(to_rgba8(preview, threads)),
@@ -116,12 +119,7 @@ impl MerleImage {
     }
 }
 
-/// Every core, for work nothing else is competing with.
-fn all_cores() -> NonZero<usize> {
-    thread::available_parallelism().unwrap_or(NonZero::<usize>::MIN)
-}
-
-fn to_rgba8(image: &DynamicImage, threads: NonZero<usize>) -> RgbaImage {
+fn to_rgba8(image: &DynamicImage, threads: NonZeroUsize) -> RgbaImage {
     let DynamicImage::ImageRgb8(rgb) = image else { return image.to_rgba8() };
     let (width, height) = rgb.dimensions();
     let src = rgb.as_raw();

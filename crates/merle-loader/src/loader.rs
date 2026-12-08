@@ -127,22 +127,20 @@ impl MerleLoader {
         (self.cb)(result);
     }
 
-    /// Refreshes the window in the LRU and replaces the pending prefetch
-    /// jobs with its uncached images, highest priority first. Jobs already
-    /// running are left alone.
-    pub(crate) fn schedule_prefetch(&mut self, queue: &JobQueue) {
+    pub(crate) fn retarget(&mut self, queue: &JobQueue) {
         for stale in queue.drain() {
             self.in_flight.remove(&stale);
         }
 
-        let order = self.warm_order();
-        // Touch lowest priority first, so the window always outranks every
-        // image outside it: eviction then only hits the buffer, oldest first,
-        // and the images just left behind survive a step back.
-        for &offset in order.iter().rev() {
+        for &offset in self.warm_order().iter().rev() {
             let i = self.index_at(offset);
             self.cache.promote(&self.files[i]);
         }
+    }
+
+    pub(crate) fn schedule_prefetch(&mut self, queue: &JobQueue) {
+        self.retarget(queue);
+        let order = self.warm_order();
 
         if !self.prefetching {
             return;

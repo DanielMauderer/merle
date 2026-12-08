@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use merle_photo::{MerleImage, MerleMetaData};
 use tracing::{debug, debug_span, instrument};
 use wgpu::util::DeviceExt;
@@ -176,7 +178,7 @@ impl ImageView {
     pub fn set_image(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, image: &MerleImage) {
         let max = device.limits().max_texture_dimension_2d;
         let (img_w, img_h) = image.dimensions();
-        let rgba = debug_span!("rgba8").in_scope(|| image.rgba8(max));
+        let rgba = debug_span!("rgba8").in_scope(|| image.rgba8(max, NonZeroUsize::MIN));
         let (width, height) = rgba.dimensions();
         if (width, height) != (img_w, img_h) {
             debug!(img_w, img_h, max, width, height, "downscaled to fit texture limit");
