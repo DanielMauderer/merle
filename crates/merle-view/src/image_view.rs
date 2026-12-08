@@ -227,6 +227,9 @@ impl ImageView {
             label: Some("image_texture_bind_group"),
         }));
         self.image_dimensions = (width, height);
+        if let Some(metadata) = &image.metadata {
+            self.rotation = Rotation::from_exif(metadata.orientation);
+        }
     }
 
     #[instrument(level = "trace", skip_all)]
