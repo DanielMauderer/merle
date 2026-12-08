@@ -3,16 +3,16 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.98"
 repository = "https://github.com/DanielMauderer/merle"
 authors = ["Daniel Mauderer <daniel090798@gmail.com>"]
 
 [workspace.dependencies]
-merle-photo = { path = "crates/merle-photo", version = "0.1.0" }
-merle-loader = { path = "crates/merle-loader", version = "0.1.0" }
-merle-cull = { path = "crates/merle-cull", version = "0.1.0" }
+merle-photo = { path = "crates/merle-photo", version = "0.2.0" }
+merle-loader = { path = "crates/merle-loader", version = "0.2.0" }
+merle-cull = { path = "crates/merle-cull", version = "0.2.0" }
 winit = "0.30.13"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
@@ -41,5 +41,12 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 module_name_repetitions = "allow"
 
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
+codegen-units = 1

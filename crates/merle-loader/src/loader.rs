@@ -122,27 +122,24 @@ impl MerleLoader {
             self.awaiting = Some(path.clone());
             return;
         }
-        let result = pool::decode_guarded(self.decode, path)
+        let result = pool::decode_guarded(self.decode, path, all_cores())
             .map(|image| self.cache.insert(path.clone(), image));
         (self.cb)(result);
     }
 
-    /// Refreshes the window in the LRU and replaces the pending prefetch
-    /// jobs with its uncached images, highest priority first. Jobs already
-    /// running are left alone.
-    pub(crate) fn schedule_prefetch(&mut self, queue: &JobQueue) {
+    pub(crate) fn retarget(&mut self, queue: &JobQueue) {
         for stale in queue.drain() {
             self.in_flight.remove(&stale);
         }
 
-        let order = self.warm_order();
-        // Touch lowest priority first, so the window always outranks every
-        // image outside it: eviction then only hits the buffer, oldest first,
-        // and the images just left behind survive a step back.
-        for &offset in order.iter().rev() {
+        for &offset in self.warm_order().iter().rev() {
             let i = self.index_at(offset);
             self.cache.promote(&self.files[i]);
         }
+    }
+
+    pub(crate) fn schedule_prefetch(&mut self, queue: &JobQueue) {
+        let order = self.warm_order();
 
         if !self.prefetching {
             return;
@@ -164,11 +161,6 @@ impl MerleLoader {
         queue.extend(jobs);
     }
 
-    /// Stores a finished prefetch and shows it if the user is waiting on it.
-    /// A prefetch the cursor has since jumped away from is stored least
-    /// recently used, so it can never evict an image of the current window.
-    /// Failures are only logged and not cached, so they surface again if that
-    /// image is shown.
     pub(crate) fn complete(&mut self, path: PathBuf, result: Result<MerleImage, LoaderError>) {
         self.in_flight.remove(&path);
         let awaited = self.awaiting.as_ref() == Some(&path);
@@ -193,8 +185,6 @@ impl MerleLoader {
         }
     }
 
-    /// Every worker is gone: stop prefetching and decode a shown image that
-    /// was waiting on one.
     pub(crate) fn prefetch_lost(&mut self) {
         self.prefetching = false;
         self.in_flight.clear();
@@ -237,18 +227,20 @@ fn cache_capacity(look_ahead_count: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(look_ahead_count.saturating_mul(2).saturating_add(2))
 }
 
-fn default_workers() -> NonZeroUsize {
-    thread::available_parallelism()
-        .ok()
-        .and_then(|n| NonZeroUsize::new(n.get() - 1))
-        .unwrap_or(NonZeroUsize::MIN)
+/// Every core: the budget of the inline decode the user is waiting on.
+fn all_cores() -> NonZeroUsize {
+    thread::available_parallelism().unwrap_or(NonZeroUsize::MIN)
 }
 
-fn decode(path: &Path) -> Result<MerleImage, LoaderError> {
+/// One prefetch worker per core, leaving one for the loader thread.
+fn default_workers() -> NonZeroUsize {
+    NonZeroUsize::new(all_cores().get() - 1).unwrap_or(NonZeroUsize::MIN)
+}
+
+fn decode(path: &Path, threads: NonZeroUsize) -> Result<MerleImage, LoaderError> {
     info!(path = %path.display(), "decode");
-    MerleImage::open(path).map(MerleImage::into_rgba8).map_err(|source| LoaderError::LoadImage {
-        path: path.to_owned(),
-        source: Box::new(source),
+    MerleImage::open(path).map(|image| image.into_rgba8(threads)).map_err(|source| {
+        LoaderError::LoadImage { path: path.to_owned(), source: Box::new(source) }
     })
 }
 
@@ -283,7 +275,7 @@ mod tests {
 
     /// Succeeds instantly and counts calls on the current thread.
     #[allow(clippy::unnecessary_wraps)] // must match `Decoder`
-    fn counting_decode(_: &Path) -> Result<MerleImage, LoaderError> {
+    fn counting_decode(_: &Path, _: NonZeroUsize) -> Result<MerleImage, LoaderError> {
         DECODES.with(|d| d.set(d.get() + 1));
         Ok(MerleImage::default())
     }
@@ -324,8 +316,9 @@ mod tests {
     /// "decoded" by workers. Returns how many jobs were queued.
     fn navigate(l: &mut MerleLoader, q: &JobQueue, offset: isize) -> usize {
         l.step(offset);
-        l.schedule_prefetch(q);
+        l.retarget(q);
         l.show();
+        l.schedule_prefetch(q);
         let jobs = q.drain();
         let queued = jobs.len();
         for job in jobs {
@@ -394,6 +387,7 @@ mod tests {
         assert_eq!(q.pop(), Some(p(1))); // a worker takes 1
 
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         assert!(shown.lock().expect("poisoned").is_empty(), "must wait, not decode");
@@ -411,6 +405,7 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop();
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         l.complete(p(1), Err(LoaderError::DecodePanic { path: p(1) }));
@@ -425,9 +420,11 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop(); // 1 is running
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show(); // waits on 1
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show(); // 2 was only queued, so it is decoded inline
         l.complete(p(1), Ok(MerleImage::default()));
@@ -442,11 +439,13 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop();
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         l.prefetch_lost();
         assert_eq!(*shown.lock().expect("poisoned"), [true]);
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         assert!(q.drain().is_empty(), "nothing may be queued without workers");
     }
@@ -517,6 +516,7 @@ mod tests {
         l.complete(p(4), Ok(MerleImage::default())); // 4 is now cached
 
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
 
         // neighbours of 1 are 2, 3, 0, 4: 1 is current and running, 4 cached

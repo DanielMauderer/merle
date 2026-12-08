@@ -1625,7 +1625,7 @@ dependencies = [
 
 [[package]]
 name = "merle-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "merle-cull",
  "merle-loader",
@@ -1636,11 +1636,11 @@ dependencies = [
 
 [[package]]
 name = "merle-cull"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "merle-loader"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crossbeam-channel",
  "lru 0.19.2",
@@ -1650,7 +1650,7 @@ dependencies = [
 
 [[package]]
 name = "merle-photo"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "rawler",
@@ -1659,7 +1659,7 @@ dependencies = [
 
 [[package]]
 name = "merle-view"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glyphon",
