@@ -1,12 +1,14 @@
 use crate::error::{Error, GpuError};
 use crate::gpu::Gpu;
 use crate::image_view::ImageView;
+use crate::info_view::InfoView;
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
 use tracing::instrument;
+
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
     application::ApplicationHandler,
@@ -18,11 +20,15 @@ use winit::{
 
 #[derive(Debug)]
 pub struct State {
-    window: Arc<Window>,
+    show_info: bool,
+
     gpu: Gpu,
     image_view: ImageView,
+    info_view: InfoView,
     pointer: Pointer,
     viewport: Viewport,
+
+    window: Arc<Window>,
 }
 
 impl State {
@@ -30,12 +36,16 @@ impl State {
     pub async fn new(window: Arc<Window>, display: OwnedDisplayHandle) -> Result<Self, GpuError> {
         let gpu = Gpu::new(Arc::clone(&window), display).await?;
         let image_view = ImageView::new(&gpu.device, gpu.format());
-
+        let info_view = InfoView::new(&window, &gpu);
         let size = window.inner_size();
+
         let mut state = Self {
+            show_info: false,
+
             window,
             gpu,
             image_view,
+            info_view,
             pointer: Pointer::default(),
             viewport: Viewport::default(),
         };
@@ -53,6 +63,9 @@ impl State {
 
     pub fn set_image(&mut self, image: &MerleImage) {
         self.image_view.set_image(&self.gpu.device, &self.gpu.queue, image);
+        if let Some(metadata) = &image.metadata {
+            self.info_view.set_metadata(metadata);
+        }
         self.window.request_redraw();
     }
 
@@ -64,6 +77,11 @@ impl State {
 
     pub fn rotate(&mut self, direction: &RotationDirection) {
         self.viewport.rotate(direction);
+        self.window.request_redraw();
+    }
+
+    pub fn toggle_info(&mut self) {
+        self.show_info = !self.show_info;
         self.window.request_redraw();
     }
 
@@ -89,7 +107,17 @@ impl State {
 
     pub fn render(&mut self) -> Result<(), GpuError> {
         self.image_view.write_uniform(&self.gpu.queue, &self.viewport);
-        self.gpu.render(|render_pass| self.image_view.draw(render_pass))
+        if self.show_info {
+            self.info_view.prepare(&self.gpu)?;
+        }
+        let mut text_result = Ok(());
+        self.gpu.render(|render_pass| {
+            self.image_view.draw(render_pass);
+            if self.show_info {
+                text_result = self.info_view.draw(render_pass);
+            }
+        })?;
+        text_result
     }
 
     pub fn update_mouse_position(&mut self, pixels: (f64, f64)) {
@@ -202,6 +230,7 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                 (KeyCode::KeyC, true) => state.center(),
                 (KeyCode::KeyZ, true) => state.rotate(&RotationDirection::Left),
                 (KeyCode::KeyX, true) => state.rotate(&RotationDirection::Right),
+                (KeyCode::KeyI, true) => state.toggle_info(),
                 (KeyCode::ArrowRight, true) => self.loader.send(Command::Next),
                 (KeyCode::ArrowLeft, true) => self.loader.send(Command::Prev),
                 _ => (),
