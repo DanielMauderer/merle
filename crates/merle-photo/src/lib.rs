@@ -11,12 +11,25 @@
 pub use crate::error::PhotoError;
 use image::{DynamicImage, GenericImageView, RgbaImage};
 use std::borrow::Cow;
-use std::num::NonZero;
+use std::num::NonZeroUsize;
 use std::path::Path;
+use std::sync::OnceLock;
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
 mod error;
+
+/// Building a `RawLoader` parses rawler's whole camera database, which costs
+/// tens of milliseconds, so it is done once per process instead of per file.
+static RAW_LOADER: OnceLock<rawler::RawLoader> = OnceLock::new();
+
+fn raw_loader() -> &'static rawler::RawLoader {
+    RAW_LOADER.get_or_init(|| debug_span!("raw_loader_init").in_scope(rawler::RawLoader::new))
+}
+
+pub fn warm_up() {
+    raw_loader();
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct MerleMetaData {
@@ -42,7 +55,7 @@ pub struct MerleImage {
 impl MerleImage {
     #[instrument(skip_all, fields(path = %path.display(), width = field::Empty, height = field::Empty))]
     pub fn open(path: &Path) -> Result<Self, PhotoError> {
-        let loader = debug_span!("raw_loader").in_scope(rawler::RawLoader::new);
+        let loader = raw_loader();
         let source = debug_span!("raw_source")
             .in_scope(|| rawler::rawsource::RawSource::new_lazy(path))
             .map_err(|source| PhotoError::Read { path: path.to_owned(), source })?;
@@ -87,34 +100,36 @@ impl MerleImage {
         self.preview_image.dimensions()
     }
 
+    /// Converts the preview to RGBA8 using up to `threads` threads. Pass one
+    /// when other decodes already keep the cores busy.
     #[must_use]
     #[instrument(skip_all)]
-    pub fn into_rgba8(mut self) -> Self {
+    pub fn into_rgba8(mut self, threads: NonZeroUsize) -> Self {
         if !matches!(self.preview_image, DynamicImage::ImageRgba8(_)) {
-            self.preview_image = to_rgba8(&self.preview_image).into();
+            self.preview_image = to_rgba8(&self.preview_image, threads).into();
         }
         self
     }
 
     #[must_use]
-    pub fn rgba8(&self, max_dim: u32) -> Cow<'_, RgbaImage> {
+    pub fn rgba8(&self, max_dim: u32, threads: NonZeroUsize) -> Cow<'_, RgbaImage> {
         let (width, height) = self.dimensions();
         let fits = width <= max_dim && height <= max_dim;
         match &self.preview_image {
             DynamicImage::ImageRgba8(rgba) if fits => Cow::Borrowed(rgba),
-            preview if fits => Cow::Owned(to_rgba8(preview)),
-            preview => Cow::Owned(to_rgba8(&preview.thumbnail(max_dim, max_dim))),
+            preview if fits => Cow::Owned(to_rgba8(preview, threads)),
+            preview => Cow::Owned(to_rgba8(&preview.thumbnail(max_dim, max_dim), threads)),
         }
     }
 }
 
-fn to_rgba8(image: &DynamicImage) -> RgbaImage {
+fn to_rgba8(image: &DynamicImage, threads: NonZeroUsize) -> RgbaImage {
     let DynamicImage::ImageRgb8(rgb) = image else { return image.to_rgba8() };
     let (width, height) = rgb.dimensions();
     let src = rgb.as_raw();
     let mut rgba = RgbaImage::new(width, height);
 
-    let threads = thread::available_parallelism().map_or(1, NonZero::get);
+    let threads = threads.get();
     let band_px = (src.len() / 3).div_ceil(threads).max(1);
     thread::scope(|scope| {
         for (dst, src) in rgba.chunks_mut(band_px * 4).zip(src.chunks(band_px * 3)) {

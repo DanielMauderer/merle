@@ -10,16 +10,21 @@ use merle_photo::MerleImage;
 
 use crate::LoaderError;
 
-/// Turns a file into a cached image. A plain `fn` so tests can swap it out.
-pub(crate) type Decoder = fn(&Path) -> Result<MerleImage, LoaderError>;
+/// Turns a file into a cached image, using up to the given number of threads.
+/// A plain `fn` so tests can swap it out.
+pub(crate) type Decoder = fn(&Path, NonZeroUsize) -> Result<MerleImage, LoaderError>;
 
 /// A finished prefetch, sent back to the loader thread.
 pub(crate) type Decoded = (PathBuf, Result<MerleImage, LoaderError>);
 
 /// Runs `decode`, turning a panic into [`LoaderError::DecodePanic`] so one
 /// malformed file cannot take down a worker or the loader thread.
-pub(crate) fn decode_guarded(decode: Decoder, path: &Path) -> Result<MerleImage, LoaderError> {
-    panic::catch_unwind(|| decode(path))
+pub(crate) fn decode_guarded(
+    decode: Decoder,
+    path: &Path,
+    threads: NonZeroUsize,
+) -> Result<MerleImage, LoaderError> {
+    panic::catch_unwind(|| decode(path, threads))
         .unwrap_or_else(|_| Err(LoaderError::DecodePanic { path: path.to_owned() }))
 }
 
@@ -99,7 +104,7 @@ pub(crate) fn spawn_workers(
         let done = done.clone();
         let spawned = thread::Builder::new().name(format!("merle-decode-{i}")).spawn(move || {
             while let Some(path) = jobs.pop() {
-                let result = decode_guarded(decode, &path);
+                let result = decode_guarded(decode, &path, NonZeroUsize::MIN);
                 if done.send((path, result)).is_err() {
                     break;
                 }
@@ -127,10 +132,10 @@ mod tests {
 
     #[test]
     fn decode_panic_becomes_error() {
-        fn panicking(_: &Path) -> Result<MerleImage, LoaderError> {
+        fn panicking(_: &Path, _: NonZeroUsize) -> Result<MerleImage, LoaderError> {
             panic!("malformed raw");
         }
-        let r = decode_guarded(panicking, Path::new("bad.cr2"));
+        let r = decode_guarded(panicking, Path::new("bad.cr2"), NonZeroUsize::MIN);
         assert!(
             matches!(r, Err(LoaderError::DecodePanic { path }) if path == Path::new("bad.cr2"))
         );
