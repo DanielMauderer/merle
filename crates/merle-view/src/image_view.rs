@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use merle_photo::{MerleImage, MerleMetaData};
+use merle_photo::MerleImage;
 use tracing::{debug, debug_span, instrument};
 use wgpu::util::DeviceExt;
 
