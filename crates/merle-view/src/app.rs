@@ -106,12 +106,20 @@ pub struct App {
     loader: LoaderHandle,
     pending: Option<Arc<MerleImage>>,
     error: Option<Error>,
+    prefetch_started: bool,
 }
 
 impl App {
     #[must_use]
     pub fn new(loader: LoaderHandle) -> Self {
-        Self { state: None, loader, pending: None, error: None }
+        Self { state: None, loader, pending: None, error: None, prefetch_started: false }
+    }
+
+    fn first_image_uploaded(&mut self) {
+        if !self.prefetch_started {
+            self.prefetch_started = true;
+            self.loader.send(Command::StartPrefetch);
+        }
     }
     pub fn take_error(&mut self) -> Option<Error> {
         self.error.take()
@@ -152,7 +160,10 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             Err(err) => return self.fail(event_loop, err.into()),
         };
         match &mut self.state {
-            Some(state) => state.set_image(&image),
+            Some(state) => {
+                state.set_image(&image);
+                self.first_image_uploaded();
+            }
             None => self.pending = Some(image),
         }
     }
@@ -175,6 +186,7 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                 // After the first frame is presented; this requests the next.
                 if let Some(image) = self.pending.take() {
                     state.set_image(&image);
+                    self.first_image_uploaded();
                 }
             }
             WindowEvent::KeyboardInput {

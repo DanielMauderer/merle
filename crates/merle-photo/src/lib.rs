@@ -27,6 +27,10 @@ fn raw_loader() -> &'static rawler::RawLoader {
     RAW_LOADER.get_or_init(|| debug_span!("raw_loader_init").in_scope(rawler::RawLoader::new))
 }
 
+pub fn warm_up() {
+    raw_loader();
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MerleMetaData {
     pub orientation: Option<u16>,

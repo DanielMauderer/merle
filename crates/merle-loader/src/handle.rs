@@ -1,3 +1,4 @@
+use std::iter;
 use std::sync::Arc;
 use std::thread;
 
@@ -7,11 +8,12 @@ use tracing::{debug, warn};
 use crate::pool::{self, CloseOnDrop, Decoded, JobQueue};
 use crate::{LoaderError, MerleLoader};
 
-/// A navigation request for the loader thread.
+/// A request for the loader thread.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     Next,
     Prev,
+    StartPrefetch,
 }
 
 impl Command {
@@ -19,6 +21,7 @@ impl Command {
         match self {
             Self::Next => 1,
             Self::Prev => -1,
+            Self::StartPrefetch => 0,
         }
     }
 }
@@ -36,8 +39,6 @@ pub struct LoaderHandle {
 }
 
 impl LoaderHandle {
-    /// Starts the prefetch workers and the loader thread, which shows the
-    /// current image and queues its neighbours.
     pub fn spawn(loader: MerleLoader) -> Result<Self, LoaderError> {
         let (tx, cmds) = unbounded();
         let (done_tx, done) = unbounded();
@@ -72,18 +73,23 @@ fn run(
     queue: &JobQueue,
 ) {
     loader.show();
-    loader.schedule_prefetch(queue);
+    // See `Command::StartPrefetch`.
+    let mut prefetch = false;
     loop {
         select! {
             recv(cmds) -> cmd => {
                 let Ok(cmd) = cmd else { return };
-                // Coalesce everything queued up into one jump.
-                let offset = cmd.offset() + cmds.try_iter().map(Command::offset).sum::<isize>();
-                debug!(offset, "navigate");
+                let batch: Vec<Command> = iter::once(cmd).chain(cmds.try_iter()).collect();
+                let offset = batch.iter().copied().map(Command::offset).sum::<isize>();
+                let released = !prefetch && batch.contains(&Command::StartPrefetch);
+                prefetch |= released;
                 if offset != 0 {
+                    debug!(offset, "navigate");
                     loader.step(offset);
                     loader.retarget(queue);
                     loader.show();
+                }
+                if prefetch && (released || offset != 0) {
                     loader.schedule_prefetch(queue);
                 }
             }
@@ -178,6 +184,29 @@ mod tests {
         let dir = Fixture::new("wrap", 5);
         let names = shown_names(&dir.0, "0.cr2", &[Command::Prev]);
         assert_eq!(names, ["0.cr2", "4.cr2"]);
+    }
+
+    /// Runs the loop inline and returns the prefetch jobs left queued.
+    fn queued_after(dir: &Path, cmds: &[Command]) -> Vec<PathBuf> {
+        let loader =
+            MerleLoader::new_start_image(2, dir, "0.cr2".as_ref(), |_| {}).expect("loader");
+        let (tx, rx) = unbounded();
+        for &cmd in cmds {
+            tx.send(cmd).expect("send");
+        }
+        drop(tx);
+        let queue = JobQueue::default();
+        run(loader, &rx, never(), &queue);
+        queue.drain()
+    }
+
+    #[test]
+    fn prefetch_waits_for_start_prefetch() {
+        let dir = Fixture::new("start-prefetch", 6);
+        assert!(queued_after(&dir.0, &[]).is_empty(), "nothing before StartPrefetch");
+        assert!(queued_after(&dir.0, &[Command::Next]).is_empty(), "navigating does not start it");
+        assert!(!queued_after(&dir.0, &[Command::StartPrefetch]).is_empty());
+        assert!(!queued_after(&dir.0, &[Command::StartPrefetch, Command::Next]).is_empty());
     }
 
     #[test]

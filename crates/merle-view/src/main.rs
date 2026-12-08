@@ -14,7 +14,8 @@ use std::iter;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use tracing::{error, info};
+use std::thread;
+use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::fmt::time::Uptime;
@@ -45,6 +46,11 @@ fn init_tracing() {
 
 fn main() -> ExitCode {
     init_tracing();
+    if let Err(err) =
+        thread::Builder::new().name("merle-warm-up".into()).spawn(merle_photo::warm_up)
+    {
+        warn!(%err, "warm-up thread failed to start, the first decode does it");
+    }
     match start_app() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {

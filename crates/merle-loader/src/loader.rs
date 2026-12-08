@@ -139,7 +139,6 @@ impl MerleLoader {
     }
 
     pub(crate) fn schedule_prefetch(&mut self, queue: &JobQueue) {
-        self.retarget(queue);
         let order = self.warm_order();
 
         if !self.prefetching {
@@ -162,11 +161,6 @@ impl MerleLoader {
         queue.extend(jobs);
     }
 
-    /// Stores a finished prefetch and shows it if the user is waiting on it.
-    /// A prefetch the cursor has since jumped away from is stored least
-    /// recently used, so it can never evict an image of the current window.
-    /// Failures are only logged and not cached, so they surface again if that
-    /// image is shown.
     pub(crate) fn complete(&mut self, path: PathBuf, result: Result<MerleImage, LoaderError>) {
         self.in_flight.remove(&path);
         let awaited = self.awaiting.as_ref() == Some(&path);
@@ -191,8 +185,6 @@ impl MerleLoader {
         }
     }
 
-    /// Every worker is gone: stop prefetching and decode a shown image that
-    /// was waiting on one.
     pub(crate) fn prefetch_lost(&mut self) {
         self.prefetching = false;
         self.in_flight.clear();
@@ -324,8 +316,9 @@ mod tests {
     /// "decoded" by workers. Returns how many jobs were queued.
     fn navigate(l: &mut MerleLoader, q: &JobQueue, offset: isize) -> usize {
         l.step(offset);
-        l.schedule_prefetch(q);
+        l.retarget(q);
         l.show();
+        l.schedule_prefetch(q);
         let jobs = q.drain();
         let queued = jobs.len();
         for job in jobs {
@@ -394,6 +387,7 @@ mod tests {
         assert_eq!(q.pop(), Some(p(1))); // a worker takes 1
 
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         assert!(shown.lock().expect("poisoned").is_empty(), "must wait, not decode");
@@ -411,6 +405,7 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop();
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         l.complete(p(1), Err(LoaderError::DecodePanic { path: p(1) }));
@@ -425,9 +420,11 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop(); // 1 is running
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show(); // waits on 1
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show(); // 2 was only queued, so it is decoded inline
         l.complete(p(1), Ok(MerleImage::default()));
@@ -442,11 +439,13 @@ mod tests {
         l.schedule_prefetch(&q);
         q.pop();
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         l.show();
         l.prefetch_lost();
         assert_eq!(*shown.lock().expect("poisoned"), [true]);
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
         assert!(q.drain().is_empty(), "nothing may be queued without workers");
     }
@@ -517,6 +516,7 @@ mod tests {
         l.complete(p(4), Ok(MerleImage::default())); // 4 is now cached
 
         l.step(1);
+        l.retarget(&q);
         l.schedule_prefetch(&q);
 
         // neighbours of 1 are 2, 3, 0, 4: 1 is current and running, 4 cached
