@@ -29,7 +29,14 @@
           pname = "merle-view";
           inherit (cargoToml.workspace.package) version;
           src = pkgs.lib.cleanSource ./.;
-          cargoLock.lockFile = ./Cargo.lock;
+          cargoLock = {
+            lockFile = ./Cargo.lock;
+            # Git dependencies need a fixed-output hash; update it whenever
+            # the rawler rev in Cargo.toml changes.
+            outputHashes = {
+              "rawler-0.8.0" = "sha256-840iJ64+IY83yYg1GtpTKpLq9oPP6ncd/9Yk/TeNFvU=";
+            };
+          };
 
           cargoBuildFlags = [ "-p" "merle-view" ];
           cargoTestFlags = [ "-p" "merle-view" ];
