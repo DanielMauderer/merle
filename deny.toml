@@ -48,6 +48,7 @@ exceptions = [
   # same as our library crates, so it doesn't spread to code linking it.
   { name = "option-ext", allow = ["MPL-2.0"] },
   { name = "merle-photo", allow = ["MPL-2.0"] },
+  { name = "merle-photo-derive", allow = ["MPL-2.0"] },
   { name = "merle-loader", allow = ["MPL-2.0"] },
   { name = "merle-cull", allow = ["MPL-2.0"] },
   { name = "merle-view", allow = ["GPL-3.0-or-later"] },
