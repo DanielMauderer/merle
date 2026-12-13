@@ -8,6 +8,7 @@ decisions.
 | Crate          | Kind | Purpose                                                       |
 | -------------- | ---- | ------------------------------------------------------------- |
 | `merle-photo`  | lib  | One file → preview, orientation, AF points, metadata          |
+| `merle-photo-derive` | proc-macro | `#[derive(MetaFields)]` for `merle-photo` metadata |
 | `merle-loader` | lib  | A folder → ordered listing, prev/next, preload cache          |
 | `merle-cull`   | lib  | Culling logic: decisions, undo, persistence, tournament       |
 | `merle-view`   | bin  | Fast-start viewer: zoom/pan, 100% on the AF point, dir mode   |
@@ -20,7 +21,8 @@ merle-view -> merle-photo, merle-loader
 merle-app  -> merle-photo, merle-loader, merle-cull
 ```
 
-`merle-loader` builds on `merle-photo`; `merle-cull` is a leaf crate.
+`merle-loader` builds on `merle-photo`; `merle-photo-derive` is internal to
+`merle-photo`; `merle-cull` is a leaf crate.
 
 merle does not decode RAW data itself: `merle-photo` uses
 [rawler](https://crates.io/crates/rawler) for RAW files and

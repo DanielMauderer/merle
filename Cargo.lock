@@ -1653,8 +1653,18 @@ name = "merle-photo"
 version = "0.2.0"
 dependencies = [
  "image",
+ "merle-photo-derive",
  "rawler",
  "tracing",
+]
+
+[[package]]
+name = "merle-photo-derive"
+version = "0.2.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

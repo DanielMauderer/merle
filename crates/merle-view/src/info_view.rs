@@ -4,13 +4,29 @@ use glyphon::{
     Buffer, Cache, Family, FontSystem, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
     TextRenderer, Viewport,
 };
-use merle_photo::MerleMetaData;
-use tracing::info;
+use merle_photo::{MerleImage, MetaField, MetaValue, Rational, SRational};
 use wgpu::TextureFormat;
 use winit::window::Window;
 
 use crate::error::GpuError;
 use crate::gpu::Gpu;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InfoItem {
+    FileName,
+    Meta(MetaField),
+}
+
+/// Items shown in the overlay, in display order. Stand-in for the user config
+const ITEMS: &[InfoItem] = &[
+    InfoItem::FileName,
+    InfoItem::Meta(MetaField::IsoSpeed),
+    InfoItem::Meta(MetaField::ExposureBias),
+    InfoItem::Meta(MetaField::ExposureTime),
+    InfoItem::Meta(MetaField::Fnumber),
+    InfoItem::Meta(MetaField::LensModel),
+    InfoItem::Meta(MetaField::FocalLength),
+];
 
 pub struct InfoView {
     font_system: FontSystem,
@@ -19,8 +35,6 @@ pub struct InfoView {
     atlas: TextAtlas,
     text_renderer: TextRenderer,
     text_buffer: Buffer,
-
-    image_metadata: Option<MerleMetaData>,
 }
 
 impl fmt::Debug for InfoView {
@@ -28,7 +42,6 @@ impl fmt::Debug for InfoView {
         f.debug_struct("InfoView")
             .field("font_viewport", &self.font_viewport)
             .field("text_buffer", &self.text_buffer)
-            .field("image_metadata", &self.image_metadata)
             .finish_non_exhaustive()
     }
 }
@@ -63,26 +76,11 @@ impl InfoView {
         );
         text_buffer.shape_until_scroll(&mut font_system, false);
 
-        Self {
-            font_system,
-            swash_cache,
-            font_viewport,
-            atlas,
-            text_renderer,
-            text_buffer,
-            image_metadata: None,
-        }
+        Self { font_system, swash_cache, font_viewport, atlas, text_renderer, text_buffer }
     }
 
-    pub fn set_metadata(&mut self, metadata: &MerleMetaData) {
-        self.image_metadata = Some(metadata.clone());
-    }
-
-    pub fn prepare(&mut self, gpu: &Gpu) -> Result<(), GpuError> {
-        self.font_viewport
-            .update(&gpu.queue, Resolution { width: gpu.config.width, height: gpu.config.height });
-
-        let text = self.metadata_string();
+    pub fn set_image(&mut self, image: &MerleImage) {
+        let text = info_string(image, ITEMS);
         self.text_buffer.set_text(
             &text,
             &glyphon::Attrs::new().family(Family::SansSerif),
@@ -90,6 +88,11 @@ impl InfoView {
             None,
         );
         self.text_buffer.shape_until_scroll(&mut self.font_system, false);
+    }
+
+    pub fn prepare(&mut self, gpu: &Gpu) -> Result<(), GpuError> {
+        self.font_viewport
+            .update(&gpu.queue, Resolution { width: gpu.config.width, height: gpu.config.height });
 
         self.text_renderer.prepare(
             &gpu.device,
@@ -117,30 +120,126 @@ impl InfoView {
         self.text_renderer.render(&self.atlas, &self.font_viewport, render_pass)?;
         Ok(())
     }
+}
 
-    pub fn metadata_string(&self) -> String {
-        let mut meta_string = String::new();
-        if let Some(meta) = &self.image_metadata {
-            info!("{:?}", meta);
-            if let Some(iso) = meta.iso_speed {
-                let _ = writeln!(meta_string, "iso: {iso}");
-            }
-            if let Some(shutter) = meta.shutter_speed_value {
-                let _ = writeln!(meta_string, "shutter: {shutter}");
-            }
-            if let Some(exposure) = meta.exposure_time {
-                let _ = writeln!(meta_string, "exposure: {exposure}");
-            }
-            if let Some(f) = meta.fnumber {
-                let _ = writeln!(meta_string, "f: {f}");
-            }
-            if let Some(lense) = &meta.lens_model {
-                let _ = writeln!(meta_string, "lense: {lense}");
-            }
-            if let Some(focal_length) = meta.focal_length {
-                let _ = writeln!(meta_string, "focal_length: {focal_length}");
-            }
+fn info_string(image: &MerleImage, items: &[InfoItem]) -> String {
+    let mut out = String::new();
+    for (label, value) in items.iter().filter_map(|&item| format_item(image, item)) {
+        let _ = writeln!(out, "{label}: {value}");
+    }
+    out
+}
+
+fn format_item(image: &MerleImage, item: InfoItem) -> Option<(&'static str, String)> {
+    match item {
+        InfoItem::FileName => {
+            image.path.file_name().map(|name| ("file", name.to_string_lossy().into_owned()))
         }
-        meta_string
+        InfoItem::Meta(field) => image.metadata.as_ref()?.get(field).map(format_value),
+    }
+}
+
+fn format_value(value: MetaValue<'_>) -> (&'static str, String) {
+    match value {
+        MetaValue::Orientation(o) => ("orientation", o.to_string()),
+        MetaValue::ExposureTime(&t) => ("exposure", format_exposure(t)),
+        MetaValue::Fnumber(f) => ("f", f.to_string()),
+        MetaValue::ApertureValue(a) => ("aperture (APEX)", a.to_string()),
+        MetaValue::IsoSpeedRatings(i) => ("iso", i.to_string()),
+        MetaValue::IsoSpeed(i) => ("iso", i.to_string()),
+        MetaValue::ExposureBias(&b) => ("exposure comp", format_bias(b)),
+        MetaValue::MaxApertureValue(a) => ("max aperture (APEX)", a.to_string()),
+        MetaValue::FocalLength(f) => ("focal_length", f.to_string()),
+        MetaValue::LensMake(l) => ("lens make", l.clone()),
+        MetaValue::LensModel(l) => ("lens", l.clone()),
+    }
+}
+
+/// `1/250 s` for exact fractions of a second, decimal seconds otherwise.
+fn format_exposure(t: Rational) -> String {
+    match t {
+        Rational { n: 0, .. } | Rational { d: 0, .. } => format!("{}/{}", t.n, t.d),
+        Rational { n, d } if n < d && d % n == 0 => format!("1/{} s", d / n),
+        _ => t.as_f32().map_or_else(|| format!("{}/{}", t.n, t.d), |s| format!("{s} s")),
+    }
+}
+
+/// `+1 1/3 EV`, `-2/3 EV`, `0 EV`: signed, reduced, whole stops split off.
+fn format_bias(b: SRational) -> String {
+    if b.d == 0 {
+        return format!("{}/{} EV", b.n, b.d);
+    }
+    if b.n == 0 {
+        return "0 EV".to_owned();
+    }
+    let sign = if (b.n < 0) == (b.d < 0) { '+' } else { '-' };
+    let (n, d) = (b.n.unsigned_abs(), b.d.unsigned_abs());
+    let g = gcd(n, d);
+    let (n, d) = (n / g, d / g);
+    match (n / d, n % d) {
+        (whole, 0) => format!("{sign}{whole} EV"),
+        (0, rem) => format!("{sign}{rem}/{d} EV"),
+        (whole, rem) => format!("{sign}{whole} {rem}/{d} EV"),
+    }
+}
+
+fn gcd(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use merle_photo::MerleMetaData;
+
+    #[test]
+    fn exposure_formats() {
+        assert_eq!(format_exposure(Rational { n: 1, d: 250 }), "1/250 s");
+        assert_eq!(format_exposure(Rational { n: 10, d: 2500 }), "1/250 s");
+        assert_eq!(format_exposure(Rational { n: 10, d: 30 }), "1/3 s");
+        assert_eq!(format_exposure(Rational { n: 30, d: 1 }), "30 s");
+        assert_eq!(format_exposure(Rational { n: 5, d: 2 }), "2.5 s");
+    }
+
+    #[test]
+    fn bias_formats() {
+        assert_eq!(format_bias(SRational { n: 0, d: 3 }), "0 EV");
+        assert_eq!(format_bias(SRational { n: -2, d: 3 }), "-2/3 EV");
+        assert_eq!(format_bias(SRational { n: 4, d: 6 }), "+2/3 EV");
+        assert_eq!(format_bias(SRational { n: 4, d: 3 }), "+1 1/3 EV");
+        assert_eq!(format_bias(SRational { n: -6, d: 3 }), "-2 EV");
+        assert_eq!(format_bias(SRational { n: 1, d: -2 }), "-1/2 EV");
+    }
+
+    #[test]
+    fn string_follows_item_order_and_skips_missing() {
+        let image = MerleImage {
+            path: "/shoot/IMG_0001.CR3".into(),
+            metadata: Some(MerleMetaData {
+                iso_speed: Some(400),
+                fnumber: Some(2.8),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let s = info_string(
+            &image,
+            &[
+                InfoItem::Meta(MetaField::Fnumber),
+                InfoItem::FileName,
+                InfoItem::Meta(MetaField::LensModel),
+                InfoItem::Meta(MetaField::IsoSpeed),
+            ],
+        );
+        assert_eq!(s, "f: 2.8\nfile: IMG_0001.CR3\niso: 400\n");
+    }
+
+    #[test]
+    fn file_name_shown_without_metadata() {
+        let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
+        assert_eq!(info_string(&image, ITEMS), "file: a.NEF\n");
     }
 }
