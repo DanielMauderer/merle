@@ -69,6 +69,8 @@ pub enum GpuError {
     RequestAdapter(wgpu::RequestAdapterError),
     RequestDevice(wgpu::RequestDeviceError),
     SurfaceLost,
+    TextPrepare(glyphon::PrepareError),
+    TextRender(glyphon::RenderError),
 }
 
 impl fmt::Display for GpuError {
@@ -78,6 +80,8 @@ impl fmt::Display for GpuError {
             Self::RequestAdapter(_) => f.write_str("no suitable GPU adapter"),
             Self::RequestDevice(_) => f.write_str("cannot create device"),
             Self::SurfaceLost => f.write_str("surface lost"),
+            Self::TextPrepare(_) => f.write_str("cannot prepare text"),
+            Self::TextRender(_) => f.write_str("cannot render text"),
         }
     }
 }
@@ -89,7 +93,21 @@ impl StdError for GpuError {
             Self::RequestAdapter(err) => Some(err),
             Self::RequestDevice(err) => Some(err),
             Self::SurfaceLost => None,
+            Self::TextPrepare(err) => Some(err),
+            Self::TextRender(err) => Some(err),
         }
+    }
+}
+
+impl From<glyphon::PrepareError> for GpuError {
+    fn from(err: glyphon::PrepareError) -> Self {
+        Self::TextPrepare(err)
+    }
+}
+
+impl From<glyphon::RenderError> for GpuError {
+    fn from(err: glyphon::RenderError) -> Self {
+        Self::TextRender(err)
     }
 }
 

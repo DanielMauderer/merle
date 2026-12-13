@@ -1,5 +1,8 @@
 # merle — common tasks. Run `just` to list them.
 
+# Pass recipe args through as "$@" so paths with spaces stay intact.
+set positional-arguments
+
 default:
     @just --list
 
@@ -40,12 +43,12 @@ watch:
 
 # Run the culler
 app *ARGS:
-    cargo run -p merle-app -- {{ARGS}}
+    cargo run -p merle-app -- "$@"
 
 # Run the minimal viewer
 view *ARGS:
-    cargo run -p merle-view -- {{ARGS}}
+    cargo run -p merle-view -- "$@"
 
 # Download CC0 Canon CR2/CR3 sample RAWs into testdata/raw
 samples *ARGS:
-    ./scripts/fetch-samples.sh {{ARGS}}
+    ./scripts/fetch-samples.sh "$@"

@@ -12,12 +12,15 @@ pub use crate::error::PhotoError;
 use image::{DynamicImage, GenericImageView, RgbaImage};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
 mod error;
+mod metadata;
+
+pub use crate::metadata::{MerleMetaData, MetaField, MetaValue, Rational, SRational};
 
 /// Building a `RawLoader` parses rawler's whole camera database, which costs
 /// tens of milliseconds, so it is done once per process instead of per file.
@@ -32,22 +35,8 @@ pub fn warm_up() {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct MerleMetaData {
-    pub orientation: Option<u16>,
-    pub exposure_time: Option<f32>,
-    pub fnumber: Option<f32>,
-    pub aperture_value: Option<f32>,
-    pub iso_speed_ratings: Option<u16>,
-    pub iso_speed: Option<u32>,
-    pub shutter_speed_value: Option<f32>,
-    pub max_aperture_value: Option<f32>,
-    pub focal_length: Option<f32>,
-    pub lens_make: Option<String>,
-    pub lens_model: Option<String>,
-}
-
-#[derive(Debug, Clone, Default)]
 pub struct MerleImage {
+    pub path: PathBuf,
     pub preview_image: DynamicImage,
     pub metadata: Option<MerleMetaData>,
 }
@@ -81,18 +70,18 @@ impl MerleImage {
 
         let metadata = MerleMetaData {
             orientation: raw_metadata.exif.orientation,
-            exposure_time: raw_metadata.exif.exposure_time.map(|f| f.as_f32()),
+            exposure_time: raw_metadata.exif.exposure_time.map(Rational::from),
             fnumber: raw_metadata.exif.fnumber.map(|f| f.as_f32()),
             aperture_value: raw_metadata.exif.aperture_value.map(|f| f.as_f32()),
             iso_speed_ratings: raw_metadata.exif.iso_speed_ratings,
             iso_speed: raw_metadata.exif.iso_speed,
-            shutter_speed_value: raw_metadata.exif.shutter_speed_value.map(|f| f.as_f32()),
+            exposure_bias: raw_metadata.exif.exposure_bias.map(SRational::from),
             max_aperture_value: raw_metadata.exif.max_aperture_value.map(|f| f.as_f32()),
             focal_length: raw_metadata.exif.focal_length.map(|f| f.as_f32()),
             lens_make: raw_metadata.exif.lens_make,
             lens_model: raw_metadata.exif.lens_model,
         };
-        Ok(Self { preview_image, metadata: Some(metadata) })
+        Ok(Self { path: path.to_owned(), preview_image, metadata: Some(metadata) })
     }
 
     #[must_use]
