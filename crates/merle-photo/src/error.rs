@@ -10,17 +10,21 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub enum PhotoError {
     Read { path: PathBuf, source: io::Error },
+    Write { path: PathBuf, source: io::Error },
     Decode { path: PathBuf, source: Box<RawlerError> },
     Preview { path: PathBuf, source: Box<RawlerError> },
     Metadata { path: PathBuf, source: Box<RawlerError> },
     NoPreview { path: PathBuf },
+    SidecarConflict { path: PathBuf },
     Sidecar { path: PathBuf, source: xmp_toolkit::XmpError },
+    InvalidRating { path: PathBuf, value: String },
 }
 
 impl fmt::Display for PhotoError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read { path, .. } => write!(f, "cannot read {}", path.display()),
+            Self::Write { path, .. } => write!(f, "cannot write {}", path.display()),
             Self::Decode { path, .. } => write!(f, "cannot decode {}", path.display()),
             Self::Preview { path, .. } => {
                 write!(f, "cannot extract preview from {}", path.display())
@@ -29,7 +33,11 @@ impl fmt::Display for PhotoError {
                 write!(f, "cannot extract Metadata from {}", path.display())
             }
             Self::NoPreview { path } => write!(f, "{} has no embedded preview", path.display()),
+            Self::SidecarConflict { path } => write!(f, "{} has conflicts", path.display()),
             Self::Sidecar { path, .. } => write!(f, "cannot open XMP for {}", path.display()),
+            Self::InvalidRating { path, value } => {
+                write!(f, "invalid xmp:Rating {value:?} in {}", path.display())
+            }
         }
     }
 }
@@ -37,12 +45,12 @@ impl fmt::Display for PhotoError {
 impl Error for PhotoError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Read { source, .. } => Some(source),
+            Self::Read { source, .. } | Self::Write { source, .. } => Some(source),
             Self::Decode { source, .. }
             | Self::Preview { source, .. }
             | Self::Metadata { source, .. } => Some(source.as_ref()),
             Self::Sidecar { source, .. } => Some(source),
-            Self::NoPreview { .. } => None,
+            Self::NoPreview { .. } | Self::InvalidRating { .. } | Self::SidecarConflict { .. }=> None,
         }
     }
 }
