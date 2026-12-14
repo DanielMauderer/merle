@@ -9,6 +9,7 @@
 //! Placeholder: no functionality yet.
 
 pub use crate::error::PhotoError;
+pub use crate::sidecar::MerleSidecar;
 use image::{DynamicImage, GenericImageView, RgbaImage};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
@@ -19,6 +20,7 @@ use tracing::{Span, debug_span, field, instrument};
 
 mod error;
 mod metadata;
+mod sidecar;
 
 pub use crate::metadata::{MerleMetaData, MetaField, MetaValue, Rational, SRational};
 
@@ -39,6 +41,7 @@ pub struct MerleImage {
     pub path: PathBuf,
     pub preview_image: DynamicImage,
     pub metadata: Option<MerleMetaData>,
+    pub sidecar: MerleSidecar,
 }
 
 impl MerleImage {
@@ -81,7 +84,12 @@ impl MerleImage {
             lens_make: raw_metadata.exif.lens_make,
             lens_model: raw_metadata.exif.lens_model,
         };
-        Ok(Self { path: path.to_owned(), preview_image, metadata: Some(metadata) })
+        Ok(Self {
+            path: path.to_owned(),
+            preview_image,
+            metadata: Some(metadata),
+            sidecar: MerleSidecar::new(path)?,
+        })
     }
 
     #[must_use]

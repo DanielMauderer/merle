@@ -14,6 +14,7 @@ pub enum PhotoError {
     Preview { path: PathBuf, source: Box<RawlerError> },
     Metadata { path: PathBuf, source: Box<RawlerError> },
     NoPreview { path: PathBuf },
+    Sidecar { path: PathBuf, source: xmp_toolkit::XmpError },
 }
 
 impl fmt::Display for PhotoError {
@@ -28,6 +29,7 @@ impl fmt::Display for PhotoError {
                 write!(f, "cannot extract Metadata from {}", path.display())
             }
             Self::NoPreview { path } => write!(f, "{} has no embedded preview", path.display()),
+            Self::Sidecar { path, .. } => write!(f, "cannot open XMP for {}", path.display()),
         }
     }
 }
@@ -39,6 +41,7 @@ impl Error for PhotoError {
             Self::Decode { source, .. }
             | Self::Preview { source, .. }
             | Self::Metadata { source, .. } => Some(source.as_ref()),
+            Self::Sidecar { source, .. } => Some(source),
             Self::NoPreview { .. } => None,
         }
     }
