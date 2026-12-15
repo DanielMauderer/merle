@@ -1645,6 +1645,9 @@ dependencies = [
 [[package]]
 name = "merle-cull"
 version = "0.2.0"
+dependencies = [
+ "tracing",
+]
 
 [[package]]
 name = "merle-loader"
@@ -1661,6 +1664,7 @@ name = "merle-photo"
 version = "0.2.0"
 dependencies = [
  "image",
+ "merle-cull",
  "merle-photo-derive",
  "rawler",
  "tracing",
@@ -1682,6 +1686,7 @@ version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glyphon",
+ "merle-cull",
  "merle-loader",
  "merle-photo",
  "pollster",

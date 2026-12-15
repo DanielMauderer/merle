@@ -9,12 +9,13 @@
 //! Placeholder: no functionality yet.
 
 pub use crate::error::PhotoError;
-pub use crate::sidecar::{MerleSidecar, Rating};
+pub use crate::sidecar::MerleSidecar;
 use image::{DynamicImage, GenericImageView, RgbaImage};
+use merle_cull::{Rateable, Rating};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
@@ -88,7 +89,7 @@ impl MerleImage {
             path: path.to_owned(),
             preview_image,
             metadata: Some(metadata),
-            sidecar: Mutex::new(MerleSidecar::new(path)?),
+            sidecar: Mutex::new(MerleSidecar::new(path)),
         })
     }
 
@@ -117,6 +118,18 @@ impl MerleImage {
             preview if fits => Cow::Owned(to_rgba8(preview, threads)),
             preview => Cow::Owned(to_rgba8(&preview.thumbnail(max_dim, max_dim), threads)),
         }
+    }
+}
+
+impl Rateable for MerleImage {
+    type Error = PhotoError;
+
+    fn rating(&self) -> Rating {
+        self.sidecar.lock().unwrap_or_else(PoisonError::into_inner).rating()
+    }
+
+    fn set_rating(&self, rating: Rating) -> Result<(), PhotoError> {
+        self.sidecar.lock().unwrap_or_else(PoisonError::into_inner).set_rating(rating)
     }
 }
 

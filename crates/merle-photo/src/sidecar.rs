@@ -3,64 +3,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use merle_cull::Rating;
+use tracing::warn;
 use xmp_toolkit::{ToStringOptions, XmpError, XmpMeta, xmp_ns};
 
 use crate::PhotoError;
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Rating {
-    Rejected,
-    #[default]
-    Unrated,
-    One,
-    Two,
-    Three,
-    Four,
-    Five,
-}
-
-impl Rating {
-    #[must_use]
-    pub fn up(self) -> Self {
-        Self::try_from(i32::from(self) + 1).unwrap_or(self)
-    }
-
-    #[must_use]
-    pub fn down(self) -> Self {
-        Self::try_from(i32::from(self) - 1).unwrap_or(self)
-    }
-}
-
-impl TryFrom<i32> for Rating {
-    type Error = i32;
-
-    fn try_from(value: i32) -> Result<Self, Self::Error> {
-        Ok(match value {
-            -1 => Self::Rejected,
-            0 => Self::Unrated,
-            1 => Self::One,
-            2 => Self::Two,
-            3 => Self::Three,
-            4 => Self::Four,
-            5 => Self::Five,
-            other => return Err(other),
-        })
-    }
-}
-
-impl From<Rating> for i32 {
-    fn from(rating: Rating) -> Self {
-        match rating {
-            Rating::Rejected => -1,
-            Rating::Unrated => 0,
-            Rating::One => 1,
-            Rating::Two => 2,
-            Rating::Three => 3,
-            Rating::Four => 4,
-            Rating::Five => 5,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Default)]
 pub struct MerleSidecarData {
@@ -72,15 +19,27 @@ pub struct MerleSidecar {
     path: PathBuf,
     read_hash: Option<u64>,
     data: MerleSidecarData,
+    read_only: bool,
 }
 
 impl MerleSidecar {
-    pub fn new(path: &Path) -> Result<Self, PhotoError> {
+    #[must_use]
+    pub fn new(path: &Path) -> Self {
         let sidecar_path = to_sidecar_path(path);
-        let (meta, read_hash) = load(&sidecar_path)?;
-        let data = read_data(&meta, &sidecar_path)?;
-
-        Ok(Self { path: sidecar_path, read_hash, data })
+        let loaded = load(&sidecar_path)
+            .and_then(|(meta, read_hash)| Ok((read_data(&meta, &sidecar_path)?, read_hash)));
+        match loaded {
+            Ok((data, read_hash)) => Self { path: sidecar_path, read_hash, data, read_only: false },
+            Err(err) => {
+                warn!(error = %err, "sidecar unreadable, not saving ratings for this photo");
+                Self {
+                    path: sidecar_path,
+                    read_hash: None,
+                    data: MerleSidecarData::default(),
+                    read_only: true,
+                }
+            }
+        }
     }
 
     #[must_use]
@@ -95,6 +54,10 @@ impl MerleSidecar {
     pub fn update_data(&mut self, data: MerleSidecarData) -> Result<(), PhotoError> {
         let sidecar_err = |source| PhotoError::Sidecar { path: self.path.clone(), source };
         let write_err = |source| PhotoError::Write { path: self.path.clone(), source };
+
+        if self.read_only {
+            return Err(PhotoError::SidecarReadOnly { path: self.path.clone() });
+        }
 
         let (mut meta, disk_hash) = load(&self.path)?;
         if disk_hash != self.read_hash {

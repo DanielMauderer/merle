@@ -16,6 +16,7 @@ pub enum PhotoError {
     Metadata { path: PathBuf, source: Box<RawlerError> },
     NoPreview { path: PathBuf },
     SidecarConflict { path: PathBuf },
+    SidecarReadOnly { path: PathBuf },
     Sidecar { path: PathBuf, source: xmp_toolkit::XmpError },
     InvalidRating { path: PathBuf, value: String },
 }
@@ -34,6 +35,13 @@ impl fmt::Display for PhotoError {
             }
             Self::NoPreview { path } => write!(f, "{} has no embedded preview", path.display()),
             Self::SidecarConflict { path } => write!(f, "{} has conflicts", path.display()),
+            Self::SidecarReadOnly { path } => {
+                write!(
+                    f,
+                    "{} was unreadable when the photo was opened, not overwriting it",
+                    path.display()
+                )
+            }
             Self::Sidecar { path, .. } => write!(f, "cannot open XMP for {}", path.display()),
             Self::InvalidRating { path, value } => {
                 write!(f, "invalid xmp:Rating {value:?} in {}", path.display())
@@ -50,7 +58,10 @@ impl Error for PhotoError {
             | Self::Preview { source, .. }
             | Self::Metadata { source, .. } => Some(source.as_ref()),
             Self::Sidecar { source, .. } => Some(source),
-            Self::NoPreview { .. } | Self::InvalidRating { .. } | Self::SidecarConflict { .. }=> None,
+            Self::NoPreview { .. }
+            | Self::InvalidRating { .. }
+            | Self::SidecarConflict { .. }
+            | Self::SidecarReadOnly { .. } => None,
         }
     }
 }

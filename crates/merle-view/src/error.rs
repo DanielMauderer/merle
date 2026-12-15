@@ -12,6 +12,7 @@ pub enum Error {
     CreateWindow(OsError),
     Gpu(GpuError),
     Loader(LoaderError),
+    RatingWriter(std::io::Error),
 }
 
 impl fmt::Display for Error {
@@ -23,6 +24,7 @@ impl fmt::Display for Error {
             Self::CreateWindow(_) => f.write_str("cannot create window"),
             Self::Gpu(err) => err.fmt(f),
             Self::Loader(err) => err.fmt(f),
+            Self::RatingWriter(_) => f.write_str("cannot start the rating writer thread"),
         }
     }
 }
@@ -35,6 +37,7 @@ impl StdError for Error {
             Self::CreateWindow(err) => Some(err),
             Self::Gpu(err) => err.source(),
             Self::Loader(err) => err.source(),
+            Self::RatingWriter(err) => Some(err),
         }
     }
 }

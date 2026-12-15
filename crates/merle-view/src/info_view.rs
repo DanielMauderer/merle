@@ -5,7 +5,8 @@ use glyphon::{
     Buffer, Cache, Family, FontSystem, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
     TextRenderer, Viewport,
 };
-use merle_photo::{MerleImage, MetaField, MetaValue, Rating, Rational, SRational};
+use merle_cull::Rating;
+use merle_photo::{MerleImage, MetaField, MetaValue, Rational, SRational};
 use wgpu::TextureFormat;
 use winit::window::Window;
 
@@ -222,15 +223,6 @@ mod tests {
         assert_eq!(format_rating(Rating::One), "★☆☆☆☆");
         assert_eq!(format_rating(Rating::Three), "★★★☆☆");
         assert_eq!(format_rating(Rating::Five), "★★★★★");
-    }
-
-    #[test]
-    fn rating_steps_saturate() {
-        assert_eq!(Rating::One.down(), Rating::Unrated);
-        assert_eq!(Rating::Unrated.down(), Rating::Rejected);
-        assert_eq!(Rating::Rejected.down(), Rating::Rejected);
-        assert_eq!(Rating::Rejected.up(), Rating::Unrated);
-        assert_eq!(Rating::Five.up(), Rating::Five);
     }
 
     #[test]

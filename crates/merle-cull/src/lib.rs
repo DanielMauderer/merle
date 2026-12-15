@@ -3,5 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! Culling logic: decisions, undo, persistence and the tournament mode.
-//!
-//! Placeholder: no functionality yet.
+
+mod rating;
+mod writer;
+
+pub use crate::rating::{Rating, RatingChange};
+pub use crate::writer::{Rateable, RatingWriter};

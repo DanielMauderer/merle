@@ -4,10 +4,11 @@ use crate::image_view::ImageView;
 use crate::info_view::InfoView;
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
+use merle_cull::{Rating, RatingChange, RatingWriter};
 use merle_loader::{Command, LoaderError, LoaderHandle};
-use merle_photo::{MerleImage, Rating};
-use std::sync::{Arc, PoisonError};
-use tracing::{instrument, warn};
+use merle_photo::MerleImage;
+use std::sync::Arc;
+use tracing::instrument;
 
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
@@ -127,9 +128,40 @@ impl State {
 }
 
 #[derive(Debug)]
+pub enum AppEvent {
+    Loaded(Result<Arc<MerleImage>, LoaderError>),
+    RatingSaved(Arc<MerleImage>),
+}
+
+fn rating_change(event: &KeyEvent) -> Option<RatingChange> {
+    if event.state != ElementState::Pressed || event.repeat {
+        return None;
+    }
+    let from_code = match event.physical_key {
+        PhysicalKey::Code(KeyCode::Digit0 | KeyCode::Numpad0) => Some(Rating::Unrated),
+        PhysicalKey::Code(KeyCode::Digit1 | KeyCode::Numpad1) => Some(Rating::One),
+        PhysicalKey::Code(KeyCode::Digit2 | KeyCode::Numpad2) => Some(Rating::Two),
+        PhysicalKey::Code(KeyCode::Digit3 | KeyCode::Numpad3) => Some(Rating::Three),
+        PhysicalKey::Code(KeyCode::Digit4 | KeyCode::Numpad4) => Some(Rating::Four),
+        PhysicalKey::Code(KeyCode::Digit5 | KeyCode::Numpad5) => Some(Rating::Five),
+        PhysicalKey::Code(KeyCode::KeyD) => Some(Rating::Rejected),
+        _ => None,
+    };
+    if let Some(rating) = from_code {
+        return Some(RatingChange::Set(rating));
+    }
+    match &event.logical_key {
+        Key::Character(c) if matches!(c.as_str(), "+" | "=") => Some(RatingChange::Up),
+        Key::Character(c) if c.as_str() == "-" => Some(RatingChange::Down),
+        _ => None,
+    }
+}
+
+#[derive(Debug)]
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
+    rating_writer: RatingWriter<MerleImage>,
     pending: Option<Arc<MerleImage>>,
     /// The image on screen, which rating keys apply to.
     current: Option<Arc<MerleImage>>,
@@ -139,10 +171,11 @@ pub struct App {
 
 impl App {
     #[must_use]
-    pub fn new(loader: LoaderHandle) -> Self {
+    pub fn new(loader: LoaderHandle, rating_writer: RatingWriter<MerleImage>) -> Self {
         Self {
             state: None,
             loader,
+            rating_writer,
             pending: None,
             current: None,
             error: None,
@@ -150,19 +183,34 @@ impl App {
         }
     }
 
-    fn rate(&mut self, change: impl FnOnce(Rating) -> Rating) {
-        let Some(image) = &self.current else { return };
-        {
-            let mut sidecar = image.sidecar.lock().unwrap_or_else(PoisonError::into_inner);
-            let rating = change(sidecar.rating());
-            if rating == sidecar.rating() {
-                return;
-            }
-            if let Err(err) = sidecar.set_rating(rating) {
-                warn!(error = %err, path = %image.path.display(), ?rating, "cannot save rating");
-            }
+    fn rate(&self, change: RatingChange) {
+        if let Some(image) = &self.current {
+            self.rating_writer.send(Arc::clone(image), change);
         }
-        if let Some(state) = &mut self.state {
+    }
+
+    fn image_loaded(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        image: Result<Arc<MerleImage>, LoaderError>,
+    ) {
+        let image = match image {
+            Ok(image) => image,
+            Err(err) => return self.fail(event_loop, err.into()),
+        };
+        match &mut self.state {
+            Some(state) => {
+                state.set_image(&image);
+                self.current = Some(image);
+                self.first_image_uploaded();
+            }
+            None => self.pending = Some(image),
+        }
+    }
+
+    fn rating_saved(&mut self, image: &Arc<MerleImage>) {
+        let on_screen = self.current.as_ref().is_some_and(|current| Arc::ptr_eq(current, image));
+        if let (true, Some(state)) = (on_screen, &mut self.state) {
             state.refresh_info(image);
         }
     }
@@ -183,7 +231,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
+impl ApplicationHandler<AppEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_some() {
             return;
@@ -197,25 +245,15 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             Ok(state) => state,
             Err(err) => return self.fail(event_loop, err.into()),
         };
+        // An image that is already decoded waits for the first redraw, so
+        // the window is shown before its texture upload.
         self.state = Some(state);
     }
 
-    fn user_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        image: Result<Arc<MerleImage>, LoaderError>,
-    ) {
-        let image = match image {
-            Ok(image) => image,
-            Err(err) => return self.fail(event_loop, err.into()),
-        };
-        match &mut self.state {
-            Some(state) => {
-                state.set_image(&image);
-                self.current = Some(image);
-                self.first_image_uploaded();
-            }
-            None => self.pending = Some(image),
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
+        match event {
+            AppEvent::Loaded(image) => self.image_loaded(event_loop, image),
+            AppEvent::RatingSaved(image) => self.rating_saved(&image),
         }
     }
 
@@ -241,28 +279,16 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                     self.first_image_uploaded();
                 }
             }
-            WindowEvent::KeyboardInput {
-                event:
-                    KeyEvent { logical_key: Key::Character(c), state: ElementState::Pressed, .. },
-                ..
-            } if matches!(c.as_str(), "+" | "-") => match c.as_str() {
-                "+" => self.rate(Rating::up),
-                _ => self.rate(Rating::down),
-            },
+            WindowEvent::KeyboardInput { event, .. }
+                if let Some(change) = rating_change(&event) =>
+            {
+                self.rate(change);
+            }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: key_state, .. },
                 ..
             } => match (code, key_state.is_pressed()) {
                 (KeyCode::KeyQ, true) => event_loop.exit(),
-                (KeyCode::Digit0 | KeyCode::Numpad0, true) => self.rate(|_| Rating::Unrated),
-                (KeyCode::Digit1 | KeyCode::Numpad1, true) => self.rate(|_| Rating::One),
-                (KeyCode::Digit2 | KeyCode::Numpad2, true) => self.rate(|_| Rating::Two),
-                (KeyCode::Digit3 | KeyCode::Numpad3, true) => self.rate(|_| Rating::Three),
-                (KeyCode::Digit4 | KeyCode::Numpad4, true) => self.rate(|_| Rating::Four),
-                (KeyCode::Digit5 | KeyCode::Numpad5, true) => self.rate(|_| Rating::Five),
-                (KeyCode::KeyD, true) => self.rate(|_| Rating::Rejected),
-                (KeyCode::NumpadAdd, true) => self.rate(Rating::up),
-                (KeyCode::NumpadSubtract, true) => self.rate(Rating::down),
                 (KeyCode::KeyR, true) => state.reset(),
                 (KeyCode::KeyC, true) => state.center(),
                 (KeyCode::KeyZ, true) => state.rotate(&RotationDirection::Left),
