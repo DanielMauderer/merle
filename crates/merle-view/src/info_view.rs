@@ -1,10 +1,11 @@
 use std::fmt::{self, Write as _};
+use std::sync::PoisonError;
 
 use glyphon::{
     Buffer, Cache, Family, FontSystem, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
     TextRenderer, Viewport,
 };
-use merle_photo::{MerleImage, MetaField, MetaValue, Rational, SRational};
+use merle_photo::{MerleImage, MetaField, MetaValue, Rating, Rational, SRational};
 use wgpu::TextureFormat;
 use winit::window::Window;
 
@@ -14,12 +15,14 @@ use crate::gpu::Gpu;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum InfoItem {
     FileName,
+    Rating,
     Meta(MetaField),
 }
 
 /// Items shown in the overlay, in display order. Stand-in for the user config
 const ITEMS: &[InfoItem] = &[
     InfoItem::FileName,
+    InfoItem::Rating,
     InfoItem::Meta(MetaField::IsoSpeed),
     InfoItem::Meta(MetaField::ExposureBias),
     InfoItem::Meta(MetaField::ExposureTime),
@@ -135,7 +138,24 @@ fn format_item(image: &MerleImage, item: InfoItem) -> Option<(&'static str, Stri
         InfoItem::FileName => {
             image.path.file_name().map(|name| ("file", name.to_string_lossy().into_owned()))
         }
+        InfoItem::Rating => {
+            // A poisoned lock only means a panic elsewhere; the sidecar is still valid.
+            let rating = image.sidecar.lock().unwrap_or_else(PoisonError::into_inner).rating();
+            Some(("rating", format_rating(rating)))
+        }
         InfoItem::Meta(field) => image.metadata.as_ref()?.get(field).map(format_value),
+    }
+}
+
+/// `★★★☆☆`, or `rejected` / `unrated`.
+fn format_rating(rating: Rating) -> String {
+    match rating {
+        Rating::Rejected => "rejected".to_owned(),
+        Rating::Unrated => "unrated".to_owned(),
+        stars => {
+            let n = usize::try_from(i32::from(stars)).unwrap_or(0);
+            format!("{}{}", "★".repeat(n), "☆".repeat(5 - n))
+        }
     }
 }
 
@@ -196,6 +216,24 @@ mod tests {
     use merle_photo::MerleMetaData;
 
     #[test]
+    fn rating_formats() {
+        assert_eq!(format_rating(Rating::Rejected), "rejected");
+        assert_eq!(format_rating(Rating::Unrated), "unrated");
+        assert_eq!(format_rating(Rating::One), "★☆☆☆☆");
+        assert_eq!(format_rating(Rating::Three), "★★★☆☆");
+        assert_eq!(format_rating(Rating::Five), "★★★★★");
+    }
+
+    #[test]
+    fn rating_steps_saturate() {
+        assert_eq!(Rating::One.down(), Rating::Unrated);
+        assert_eq!(Rating::Unrated.down(), Rating::Rejected);
+        assert_eq!(Rating::Rejected.down(), Rating::Rejected);
+        assert_eq!(Rating::Rejected.up(), Rating::Unrated);
+        assert_eq!(Rating::Five.up(), Rating::Five);
+    }
+
+    #[test]
     fn exposure_formats() {
         assert_eq!(format_exposure(Rational { n: 1, d: 250 }), "1/250 s");
         assert_eq!(format_exposure(Rational { n: 10, d: 2500 }), "1/250 s");
@@ -240,6 +278,6 @@ mod tests {
     #[test]
     fn file_name_shown_without_metadata() {
         let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
-        assert_eq!(info_string(&image, ITEMS), "file: a.NEF\n");
+        assert_eq!(info_string(&image, ITEMS), "file: a.NEF\nrating: unrated\n");
     }
 }

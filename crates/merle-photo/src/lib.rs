@@ -9,12 +9,12 @@
 //! Placeholder: no functionality yet.
 
 pub use crate::error::PhotoError;
-pub use crate::sidecar::MerleSidecar;
+pub use crate::sidecar::{MerleSidecar, Rating};
 use image::{DynamicImage, GenericImageView, RgbaImage};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
@@ -36,12 +36,12 @@ pub fn warm_up() {
     raw_loader();
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct MerleImage {
     pub path: PathBuf,
     pub preview_image: DynamicImage,
     pub metadata: Option<MerleMetaData>,
-    pub sidecar: MerleSidecar,
+    pub sidecar: Mutex<MerleSidecar>,
 }
 
 impl MerleImage {
@@ -88,7 +88,7 @@ impl MerleImage {
             path: path.to_owned(),
             preview_image,
             metadata: Some(metadata),
-            sidecar: MerleSidecar::new(path)?,
+            sidecar: Mutex::new(MerleSidecar::new(path)?),
         })
     }
 

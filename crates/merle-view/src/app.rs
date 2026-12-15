@@ -5,16 +5,16 @@ use crate::info_view::InfoView;
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
 use merle_loader::{Command, LoaderError, LoaderHandle};
-use merle_photo::MerleImage;
-use std::sync::Arc;
-use tracing::instrument;
+use merle_photo::{MerleImage, Rating};
+use std::sync::{Arc, PoisonError};
+use tracing::{instrument, warn};
 
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
     event_loop::{ActiveEventLoop, OwnedDisplayHandle},
-    keyboard::{KeyCode, PhysicalKey},
+    keyboard::{Key, KeyCode, PhysicalKey},
     window::Window,
 };
 
@@ -67,6 +67,11 @@ impl State {
         self.window.request_redraw();
     }
 
+    pub fn refresh_info(&mut self, image: &MerleImage) {
+        self.info_view.set_image(image);
+        self.window.request_redraw();
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) {
         self.gpu.resize(width, height);
         self.viewport.resize(width, height);
@@ -80,11 +85,6 @@ impl State {
 
     pub fn toggle_info(&mut self) {
         self.show_info = !self.show_info;
-        self.window.request_redraw();
-    }
-
-    pub fn move_relative(&mut self, delta: (f64, f64)) {
-        self.viewport.move_relative(delta);
         self.window.request_redraw();
     }
 
@@ -131,6 +131,8 @@ pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
     pending: Option<Arc<MerleImage>>,
+    /// The image on screen, which rating keys apply to.
+    current: Option<Arc<MerleImage>>,
     error: Option<Error>,
     prefetch_started: bool,
 }
@@ -138,7 +140,31 @@ pub struct App {
 impl App {
     #[must_use]
     pub fn new(loader: LoaderHandle) -> Self {
-        Self { state: None, loader, pending: None, error: None, prefetch_started: false }
+        Self {
+            state: None,
+            loader,
+            pending: None,
+            current: None,
+            error: None,
+            prefetch_started: false,
+        }
+    }
+
+    fn rate(&mut self, change: impl FnOnce(Rating) -> Rating) {
+        let Some(image) = &self.current else { return };
+        {
+            let mut sidecar = image.sidecar.lock().unwrap_or_else(PoisonError::into_inner);
+            let rating = change(sidecar.rating());
+            if rating == sidecar.rating() {
+                return;
+            }
+            if let Err(err) = sidecar.set_rating(rating) {
+                warn!(error = %err, path = %image.path.display(), ?rating, "cannot save rating");
+            }
+        }
+        if let Some(state) = &mut self.state {
+            state.refresh_info(image);
+        }
     }
 
     fn first_image_uploaded(&mut self) {
@@ -171,8 +197,6 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             Ok(state) => state,
             Err(err) => return self.fail(event_loop, err.into()),
         };
-        // An image that is already decoded waits for the first redraw, so
-        // the window is shown before its texture upload.
         self.state = Some(state);
     }
 
@@ -188,6 +212,7 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
         match &mut self.state {
             Some(state) => {
                 state.set_image(&image);
+                self.current = Some(image);
                 self.first_image_uploaded();
             }
             None => self.pending = Some(image),
@@ -212,18 +237,32 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                 // After the first frame is presented; this requests the next.
                 if let Some(image) = self.pending.take() {
                     state.set_image(&image);
+                    self.current = Some(image);
                     self.first_image_uploaded();
                 }
             }
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent { logical_key: Key::Character(c), state: ElementState::Pressed, .. },
+                ..
+            } if matches!(c.as_str(), "+" | "-") => match c.as_str() {
+                "+" => self.rate(Rating::up),
+                _ => self.rate(Rating::down),
+            },
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: key_state, .. },
                 ..
             } => match (code, key_state.is_pressed()) {
                 (KeyCode::KeyQ, true) => event_loop.exit(),
-                (KeyCode::KeyW, true) => state.move_relative((0.0, -0.1)),
-                (KeyCode::KeyS, true) => state.move_relative((0.0, 0.1)),
-                (KeyCode::KeyA, true) => state.move_relative((0.1, 0.0)),
-                (KeyCode::KeyD, true) => state.move_relative((-0.1, 0.0)),
+                (KeyCode::Digit0 | KeyCode::Numpad0, true) => self.rate(|_| Rating::Unrated),
+                (KeyCode::Digit1 | KeyCode::Numpad1, true) => self.rate(|_| Rating::One),
+                (KeyCode::Digit2 | KeyCode::Numpad2, true) => self.rate(|_| Rating::Two),
+                (KeyCode::Digit3 | KeyCode::Numpad3, true) => self.rate(|_| Rating::Three),
+                (KeyCode::Digit4 | KeyCode::Numpad4, true) => self.rate(|_| Rating::Four),
+                (KeyCode::Digit5 | KeyCode::Numpad5, true) => self.rate(|_| Rating::Five),
+                (KeyCode::KeyD, true) => self.rate(|_| Rating::Rejected),
+                (KeyCode::NumpadAdd, true) => self.rate(Rating::up),
+                (KeyCode::NumpadSubtract, true) => self.rate(Rating::down),
                 (KeyCode::KeyR, true) => state.reset(),
                 (KeyCode::KeyC, true) => state.center(),
                 (KeyCode::KeyZ, true) => state.rotate(&RotationDirection::Left),
