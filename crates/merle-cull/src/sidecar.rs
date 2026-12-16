@@ -11,14 +11,11 @@ use xmp_toolkit::{ToStringOptions, XmpError, XmpMeta, xmp_ns};
 
 use crate::{CullError, Rating};
 
-/// Everything merle keeps in a photo's XMP sidecar.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SidecarData {
     pub rating: Rating,
 }
 
-/// The XMP sidecar of one photo. Only the store's writer thread owns these,
-/// so there is exactly one per path and no locking.
 #[derive(Debug)]
 pub(crate) struct MerleSidecar {
     path: PathBuf,
@@ -28,7 +25,6 @@ pub(crate) struct MerleSidecar {
 }
 
 impl MerleSidecar {
-    /// Reads the sidecar of `photo`. A missing sidecar is not an error.
     pub(crate) fn load(photo: &Path) -> Result<Self, CullError> {
         let path = to_sidecar_path(photo);
         let (meta, read_hash) = load(&path)?;
@@ -36,8 +32,6 @@ impl MerleSidecar {
         Ok(Self { path, read_hash, data, read_only: false })
     }
 
-    /// A sidecar that could not be read: shows as unrated and refuses every
-    /// write, so an unreadable file is never overwritten.
     pub(crate) fn read_only(photo: &Path) -> Self {
         Self {
             path: to_sidecar_path(photo),
@@ -57,8 +51,6 @@ impl MerleSidecar {
         self.update_data(data)
     }
 
-    /// Writes `data`, unless the file changed on disk since it was read: then
-    /// the disk version is loaded instead and the write is dropped.
     fn update_data(&mut self, data: SidecarData) -> Result<(), CullError> {
         let xmp_err = |source| CullError::Xmp { path: self.path.clone(), source };
         let write_err = |source| CullError::Write { path: self.path.clone(), source };

@@ -7,8 +7,6 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-/// Reading or writing a rating sidecar failed. `path` is always the sidecar,
-/// not the photo.
 #[derive(Debug)]
 pub enum CullError {
     Read { path: PathBuf, source: io::Error },

@@ -16,15 +16,10 @@ use tracing::warn;
 use crate::sidecar::MerleSidecar;
 use crate::{CullError, RatingChange, SidecarData};
 
-/// What the store's thread did to one photo's sidecar.
 #[derive(Debug)]
 pub struct SidecarUpdate {
-    /// The photo, not its sidecar.
     pub path: PathBuf,
-    /// The data now on file. After a conflict this is the version from disk,
-    /// not the one that was asked for.
     pub data: SidecarData,
-    /// `Err` when the sidecar could not be read or the change was not saved.
     pub outcome: Result<(), CullError>,
 }
 
@@ -35,13 +30,6 @@ enum Job {
 
 type Snapshot = Arc<Mutex<HashMap<PathBuf, SidecarData>>>;
 
-/// Sidecar data of a session, keyed by photo path.
-///
-/// One background thread owns every sidecar and does all file I/O, so there
-/// is exactly one sidecar per path and the UI never waits on the disk. The UI
-/// reads a snapshot with [`SidecarStore::data`]; it holds that lock only for
-/// a map lookup. The data stays in memory for the whole session, whether or
-/// not the photo is still decoded.
 pub struct SidecarStore {
     jobs: Option<Sender<Job>>,
     thread: Option<JoinHandle<()>>,
@@ -55,9 +43,6 @@ impl fmt::Debug for SidecarStore {
 }
 
 impl SidecarStore {
-    /// `on_update` runs on the store's thread after each load or change that
-    /// produced a result. A no-op change (already at that value) reports
-    /// nothing.
     pub fn spawn(on_update: impl Fn(SidecarUpdate) + Send + 'static) -> io::Result<Self> {
         let (jobs, rx) = mpsc::channel::<Job>();
         let snapshot = Snapshot::default();
@@ -73,19 +58,14 @@ impl SidecarStore {
         Ok(Self { jobs: Some(jobs), thread: Some(thread), snapshot })
     }
 
-    /// Reads the sidecar of `photo` in the background. Each sidecar is read
-    /// once per session; later calls for the same photo do nothing.
     pub fn load(&self, photo: &Path) {
         self.send(Job::Load(photo.to_owned()));
     }
 
-    /// Applies `change` in the background, reading the sidecar first if
-    /// needed.
     pub fn change(&self, photo: &Path, change: RatingChange) {
         self.send(Job::Change(photo.to_owned(), change));
     }
 
-    /// The sidecar data of `photo`, or `None` while it is not read yet.
     #[must_use]
     pub fn data(&self, photo: &Path) -> Option<SidecarData> {
         self.snapshot.lock().unwrap_or_else(PoisonError::into_inner).get(photo).cloned()
@@ -240,7 +220,6 @@ mod tests {
     #[test]
     fn unreadable_sidecar_reports_errors() {
         let dir = TempDir::new("unreadable");
-        // A directory where the sidecar should be cannot be read as a file.
         fs::create_dir(dir.photo().with_added_extension("xmp")).expect("create blocker");
         let (store, updates) = store();
         store.change(&dir.photo(), RatingChange::Set(Rating::Three));
@@ -259,7 +238,6 @@ mod tests {
         store.change(&dir.photo(), RatingChange::Set(Rating::Two));
         assert!(updates.recv().expect("first save").outcome.is_ok());
 
-        // Another tool rewrites the sidecar behind the store's back.
         let mut other = MerleSidecar::load(&dir.photo()).expect("read sidecar");
         other.set_rating(Rating::Four).expect("external write");
 

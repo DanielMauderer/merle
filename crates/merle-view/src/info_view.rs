@@ -19,17 +19,13 @@ enum InfoItem {
     Meta(MetaField),
 }
 
-/// How the last change to the shown photo's sidecar went. UI state, not
-/// sidecar data, so it is passed next to the `SidecarData`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SaveStatus {
     #[default]
     Ok,
-    /// The last change lost against a sidecar changed on disk.
     ChangedOnDisk,
 }
 
-/// Items shown in the overlay, in display order. Stand-in for the user config
 const ITEMS: &[InfoItem] = &[
     InfoItem::FileName,
     InfoItem::Rating,
@@ -92,8 +88,6 @@ impl InfoView {
         Self { font_system, swash_cache, font_viewport, atlas, text_renderer, text_buffer }
     }
 
-    /// `sidecar` is `None` while it is still being read; its lines are
-    /// left out until then.
     pub fn set_image(
         &mut self,
         image: &MerleImage,
@@ -177,7 +171,6 @@ fn format_item(
     }
 }
 
-/// `★★★☆☆`, or `rejected` / `unrated`.
 fn format_rating(rating: Rating) -> String {
     match rating {
         Rating::Rejected => "rejected".to_owned(),
@@ -205,7 +198,6 @@ fn format_value(value: MetaValue<'_>) -> (&'static str, String) {
     }
 }
 
-/// `1/250 s` for exact fractions of a second, decimal seconds otherwise.
 fn format_exposure(t: Rational) -> String {
     match t {
         Rational { n: 0, .. } | Rational { d: 0, .. } => format!("{}/{}", t.n, t.d),
@@ -214,7 +206,6 @@ fn format_exposure(t: Rational) -> String {
     }
 }
 
-/// `+1 1/3 EV`, `-2/3 EV`, `0 EV`: signed, reduced, whole stops split off.
 fn format_bias(b: SRational) -> String {
     if b.d == 0 {
         return format!("{}/{} EV", b.n, b.d);

@@ -20,8 +20,6 @@ mod metadata;
 
 pub use crate::metadata::{MerleMetaData, MetaField, MetaValue, Rational, SRational};
 
-/// Building a `RawLoader` parses rawler's whole camera database, which costs
-/// tens of milliseconds, so it is done once per process instead of per file.
 static RAW_LOADER: OnceLock<rawler::RawLoader> = OnceLock::new();
 
 fn raw_loader() -> &'static rawler::RawLoader {
@@ -87,8 +85,6 @@ impl MerleImage {
         self.preview_image.dimensions()
     }
 
-    /// Converts the preview to RGBA8 using up to `threads` threads. Pass one
-    /// when other decodes already keep the cores busy.
     #[must_use]
     #[instrument(skip_all)]
     pub fn into_rgba8(mut self, threads: NonZeroUsize) -> Self {

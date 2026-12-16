@@ -173,10 +173,7 @@ pub struct App {
     loader: LoaderHandle,
     sidecars: SidecarStore,
     pending: Option<Arc<MerleImage>>,
-    /// The image on screen, which rating keys apply to.
     current: Option<Arc<MerleImage>>,
-    /// How the last change to `current`'s sidecar went; a conflict stays
-    /// visible until the next successful update.
     save_status: SaveStatus,
     error: Option<Error>,
     prefetch_started: bool,
@@ -214,7 +211,6 @@ impl App {
         }
     }
 
-    /// Puts `image` on screen, or parks it until the window exists.
     fn show(&mut self, image: Arc<MerleImage>) {
         let Some(state) = &mut self.state else {
             self.pending = Some(image);
@@ -275,8 +271,6 @@ impl ApplicationHandler<AppEvent> for App {
             Ok(state) => state,
             Err(err) => return self.fail(event_loop, err.into()),
         };
-        // An image that is already decoded waits for the first redraw, so
-        // the window is shown before its texture upload.
         self.state = Some(state);
     }
 
@@ -302,7 +296,6 @@ impl ApplicationHandler<AppEvent> for App {
                 if let Err(err) = state.render() {
                     return self.fail(event_loop, err.into());
                 }
-                // After the first frame is presented; this requests the next.
                 if let Some(image) = self.pending.take() {
                     self.show(image);
                 }
