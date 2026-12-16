@@ -1,20 +1,21 @@
 use crate::error::{Error, GpuError};
 use crate::gpu::Gpu;
 use crate::image_view::ImageView;
-use crate::info_view::InfoView;
+use crate::info_view::{InfoView, SaveStatus};
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
+use merle_cull::{CullError, Rating, RatingChange, SidecarData, SidecarStore, SidecarUpdate};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
-use tracing::instrument;
+use tracing::{instrument, warn};
 
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
     application::ApplicationHandler,
     event::{KeyEvent, WindowEvent},
     event_loop::{ActiveEventLoop, OwnedDisplayHandle},
-    keyboard::{KeyCode, PhysicalKey},
+    keyboard::{Key, KeyCode, PhysicalKey},
     window::Window,
 };
 
@@ -61,9 +62,24 @@ impl State {
         self.pointer.release();
     }
 
-    pub fn set_image(&mut self, image: &MerleImage) {
+    pub fn set_image(
+        &mut self,
+        image: &MerleImage,
+        sidecar: Option<&SidecarData>,
+        status: SaveStatus,
+    ) {
         self.image_view.set_image(&self.gpu.device, &self.gpu.queue, image);
-        self.info_view.set_image(image);
+        self.info_view.set_image(image, sidecar, status);
+        self.window.request_redraw();
+    }
+
+    pub fn refresh_info(
+        &mut self,
+        image: &MerleImage,
+        sidecar: Option<&SidecarData>,
+        status: SaveStatus,
+    ) {
+        self.info_view.set_image(image, sidecar, status);
         self.window.request_redraw();
     }
 
@@ -80,11 +96,6 @@ impl State {
 
     pub fn toggle_info(&mut self) {
         self.show_info = !self.show_info;
-        self.window.request_redraw();
-    }
-
-    pub fn move_relative(&mut self, delta: (f64, f64)) {
-        self.viewport.move_relative(delta);
         self.window.request_redraw();
     }
 
@@ -127,18 +138,107 @@ impl State {
 }
 
 #[derive(Debug)]
+pub enum AppEvent {
+    Loaded(Result<Arc<MerleImage>, LoaderError>),
+    SidecarUpdated(SidecarUpdate),
+}
+
+fn rating_change(event: &KeyEvent) -> Option<RatingChange> {
+    if event.state != ElementState::Pressed || event.repeat {
+        return None;
+    }
+    let from_code = match event.physical_key {
+        PhysicalKey::Code(KeyCode::Digit0 | KeyCode::Numpad0) => Some(Rating::Unrated),
+        PhysicalKey::Code(KeyCode::Digit1 | KeyCode::Numpad1) => Some(Rating::One),
+        PhysicalKey::Code(KeyCode::Digit2 | KeyCode::Numpad2) => Some(Rating::Two),
+        PhysicalKey::Code(KeyCode::Digit3 | KeyCode::Numpad3) => Some(Rating::Three),
+        PhysicalKey::Code(KeyCode::Digit4 | KeyCode::Numpad4) => Some(Rating::Four),
+        PhysicalKey::Code(KeyCode::Digit5 | KeyCode::Numpad5) => Some(Rating::Five),
+        PhysicalKey::Code(KeyCode::KeyD) => Some(Rating::Rejected),
+        _ => None,
+    };
+    if let Some(rating) = from_code {
+        return Some(RatingChange::Set(rating));
+    }
+    match &event.logical_key {
+        Key::Character(c) if matches!(c.as_str(), "+" | "=") => Some(RatingChange::Up),
+        Key::Character(c) if c.as_str() == "-" => Some(RatingChange::Down),
+        _ => None,
+    }
+}
+
+#[derive(Debug)]
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
+    sidecars: SidecarStore,
     pending: Option<Arc<MerleImage>>,
+    current: Option<Arc<MerleImage>>,
+    save_status: SaveStatus,
     error: Option<Error>,
     prefetch_started: bool,
 }
 
 impl App {
     #[must_use]
-    pub fn new(loader: LoaderHandle) -> Self {
-        Self { state: None, loader, pending: None, error: None, prefetch_started: false }
+    pub fn new(loader: LoaderHandle, sidecars: SidecarStore) -> Self {
+        Self {
+            state: None,
+            loader,
+            sidecars,
+            pending: None,
+            current: None,
+            save_status: SaveStatus::Ok,
+            error: None,
+            prefetch_started: false,
+        }
+    }
+
+    fn rate(&self, change: RatingChange) {
+        if let Some(image) = &self.current {
+            self.sidecars.change(&image.path, change);
+        }
+    }
+
+    fn image_loaded(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        image: Result<Arc<MerleImage>, LoaderError>,
+    ) {
+        match image {
+            Ok(image) => self.show(image),
+            Err(err) => self.fail(event_loop, err.into()),
+        }
+    }
+
+    fn show(&mut self, image: Arc<MerleImage>) {
+        let Some(state) = &mut self.state else {
+            self.pending = Some(image);
+            return;
+        };
+        self.sidecars.load(&image.path);
+        self.save_status = SaveStatus::Ok;
+        let sidecar = self.sidecars.data(&image.path);
+        state.set_image(&image, sidecar.as_ref(), self.save_status);
+        self.current = Some(image);
+        self.first_image_uploaded();
+    }
+
+    fn sidecar_updated(&mut self, update: &SidecarUpdate) {
+        if let Err(err) = &update.outcome {
+            warn!(error = err as &dyn std::error::Error, "sidecar not saved");
+        }
+        let Some(current) = &self.current else { return };
+        if current.path != update.path {
+            return;
+        }
+        self.save_status = match update.outcome {
+            Err(CullError::SidecarConflict { .. }) => SaveStatus::ChangedOnDisk,
+            _ => SaveStatus::Ok,
+        };
+        if let Some(state) = &mut self.state {
+            state.refresh_info(current, Some(&update.data), self.save_status);
+        }
     }
 
     fn first_image_uploaded(&mut self) {
@@ -157,7 +257,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
+impl ApplicationHandler<AppEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_some() {
             return;
@@ -171,26 +271,13 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
             Ok(state) => state,
             Err(err) => return self.fail(event_loop, err.into()),
         };
-        // An image that is already decoded waits for the first redraw, so
-        // the window is shown before its texture upload.
         self.state = Some(state);
     }
 
-    fn user_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        image: Result<Arc<MerleImage>, LoaderError>,
-    ) {
-        let image = match image {
-            Ok(image) => image,
-            Err(err) => return self.fail(event_loop, err.into()),
-        };
-        match &mut self.state {
-            Some(state) => {
-                state.set_image(&image);
-                self.first_image_uploaded();
-            }
-            None => self.pending = Some(image),
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
+        match event {
+            AppEvent::Loaded(image) => self.image_loaded(event_loop, image),
+            AppEvent::SidecarUpdated(update) => self.sidecar_updated(&update),
         }
     }
 
@@ -209,21 +296,20 @@ impl ApplicationHandler<Result<Arc<MerleImage>, LoaderError>> for App {
                 if let Err(err) = state.render() {
                     return self.fail(event_loop, err.into());
                 }
-                // After the first frame is presented; this requests the next.
                 if let Some(image) = self.pending.take() {
-                    state.set_image(&image);
-                    self.first_image_uploaded();
+                    self.show(image);
                 }
+            }
+            WindowEvent::KeyboardInput { event, .. }
+                if let Some(change) = rating_change(&event) =>
+            {
+                self.rate(change);
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: key_state, .. },
                 ..
             } => match (code, key_state.is_pressed()) {
                 (KeyCode::KeyQ, true) => event_loop.exit(),
-                (KeyCode::KeyW, true) => state.move_relative((0.0, -0.1)),
-                (KeyCode::KeyS, true) => state.move_relative((0.0, 0.1)),
-                (KeyCode::KeyA, true) => state.move_relative((0.1, 0.0)),
-                (KeyCode::KeyD, true) => state.move_relative((-0.1, 0.0)),
                 (KeyCode::KeyR, true) => state.reset(),
                 (KeyCode::KeyC, true) => state.center(),
                 (KeyCode::KeyZ, true) => state.rotate(&RotationDirection::Left),

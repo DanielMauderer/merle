@@ -9,6 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+merle-cull.workspace = true
 merle-photo.workspace = true
 merle-loader.workspace = true
 winit.workspace = true

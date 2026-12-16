@@ -6,14 +6,12 @@
 // any later version. See the LICENSE-GPL file for the full text.
 
 //! Minimal image viewer.
-use merle_loader::{LoaderError, LoaderHandle, MerleLoader};
-use merle_photo::MerleImage;
+use merle_loader::{LoaderHandle, MerleLoader};
 use std::env;
 use std::ffi::OsStr;
 use std::iter;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::thread;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -21,7 +19,9 @@ use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::fmt::time::Uptime;
 use winit::event_loop::{ControlFlow, EventLoop};
 
+use crate::app::AppEvent;
 use crate::error::Error;
+use merle_cull::SidecarStore;
 
 pub mod app;
 pub mod error;
@@ -79,16 +79,20 @@ fn start_app() -> Result<(), Error> {
         dir.push(".");
     }
 
-    let event_loop =
-        EventLoop::<Result<Arc<MerleImage>, LoaderError>>::with_user_event().build()?;
+    let event_loop = EventLoop::<AppEvent>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
+    let loader_proxy = proxy.clone();
 
     let loader = MerleLoader::new_start_image(6, &dir, &name, move |image| {
-        let _ = proxy.send_event(image);
+        let _ = loader_proxy.send_event(AppEvent::Loaded(image));
     })?;
 
-    let mut app = app::App::new(LoaderHandle::spawn(loader)?);
+    let sidecars = SidecarStore::spawn(move |update| {
+        let _ = proxy.send_event(AppEvent::SidecarUpdated(update));
+    })
+    .map_err(Error::SidecarStore)?;
+    let mut app = app::App::new(LoaderHandle::spawn(loader)?, sidecars);
     info!("entering event loop");
     event_loop.run_app(&mut app)?;
     app.take_error().map_or(Ok(()), Err)
