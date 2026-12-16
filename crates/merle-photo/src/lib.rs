@@ -5,23 +5,18 @@
 //! Open a single photo file (RAW via rawler, JPEG/PNG via image): embedded
 //! preview, orientation, AF points and metadata. One file, synchronous, no
 //! caching.
-//!
-//! Placeholder: no functionality yet.
 
 pub use crate::error::PhotoError;
-pub use crate::sidecar::MerleSidecar;
 use image::{DynamicImage, GenericImageView, RgbaImage};
-use merle_cull::{Rateable, Rating};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::OnceLock;
 use std::thread;
 use tracing::{Span, debug_span, field, instrument};
 
 mod error;
 mod metadata;
-mod sidecar;
 
 pub use crate::metadata::{MerleMetaData, MetaField, MetaValue, Rational, SRational};
 
@@ -37,12 +32,11 @@ pub fn warm_up() {
     raw_loader();
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct MerleImage {
     pub path: PathBuf,
     pub preview_image: DynamicImage,
     pub metadata: Option<MerleMetaData>,
-    pub sidecar: Mutex<MerleSidecar>,
 }
 
 impl MerleImage {
@@ -85,12 +79,7 @@ impl MerleImage {
             lens_make: raw_metadata.exif.lens_make,
             lens_model: raw_metadata.exif.lens_model,
         };
-        Ok(Self {
-            path: path.to_owned(),
-            preview_image,
-            metadata: Some(metadata),
-            sidecar: Mutex::new(MerleSidecar::new(path)),
-        })
+        Ok(Self { path: path.to_owned(), preview_image, metadata: Some(metadata) })
     }
 
     #[must_use]
@@ -118,18 +107,6 @@ impl MerleImage {
             preview if fits => Cow::Owned(to_rgba8(preview, threads)),
             preview => Cow::Owned(to_rgba8(&preview.thumbnail(max_dim, max_dim), threads)),
         }
-    }
-}
-
-impl Rateable for MerleImage {
-    type Error = PhotoError;
-
-    fn rating(&self) -> Rating {
-        self.sidecar.lock().unwrap_or_else(PoisonError::into_inner).rating()
-    }
-
-    fn set_rating(&self, rating: Rating) -> Result<(), PhotoError> {
-        self.sidecar.lock().unwrap_or_else(PoisonError::into_inner).set_rating(rating)
     }
 }
 

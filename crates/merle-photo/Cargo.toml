@@ -10,11 +10,9 @@ authors.workspace = true
 
 [dependencies]
 image.workspace = true
-merle-cull.workspace = true
 merle-photo-derive.workspace = true
 rawler.workspace = true
 tracing.workspace = true
-xmp_toolkit.workspace = true
 
 [lints]
 workspace = true

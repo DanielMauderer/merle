@@ -1647,6 +1647,7 @@ name = "merle-cull"
 version = "0.2.0"
 dependencies = [
  "tracing",
+ "xmp_toolkit",
 ]
 
 [[package]]
@@ -1664,11 +1665,9 @@ name = "merle-photo"
 version = "0.2.0"
 dependencies = [
  "image",
- "merle-cull",
  "merle-photo-derive",
  "rawler",
  "tracing",
- "xmp_toolkit",
 ]
 
 [[package]]

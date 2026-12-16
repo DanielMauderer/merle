@@ -4,8 +4,12 @@
 
 //! Culling logic: decisions, undo, persistence and the tournament mode.
 
+mod error;
 mod rating;
-mod writer;
+mod sidecar;
+mod store;
 
+pub use crate::error::CullError;
 pub use crate::rating::{Rating, RatingChange};
-pub use crate::writer::{Rateable, RatingWriter};
+pub use crate::sidecar::SidecarData;
+pub use crate::store::{SidecarStore, SidecarUpdate};

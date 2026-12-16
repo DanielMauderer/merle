@@ -21,7 +21,7 @@ use winit::event_loop::{ControlFlow, EventLoop};
 
 use crate::app::AppEvent;
 use crate::error::Error;
-use merle_cull::RatingWriter;
+use merle_cull::SidecarStore;
 
 pub mod app;
 pub mod error;
@@ -88,11 +88,11 @@ fn start_app() -> Result<(), Error> {
         let _ = loader_proxy.send_event(AppEvent::Loaded(image));
     })?;
 
-    let rating_writer = RatingWriter::spawn(move |image| {
-        let _ = proxy.send_event(AppEvent::RatingSaved(image));
+    let sidecars = SidecarStore::spawn(move |update| {
+        let _ = proxy.send_event(AppEvent::SidecarUpdated(update));
     })
-    .map_err(Error::RatingWriter)?;
-    let mut app = app::App::new(LoaderHandle::spawn(loader)?, rating_writer);
+    .map_err(Error::SidecarStore)?;
+    let mut app = app::App::new(LoaderHandle::spawn(loader)?, sidecars);
     info!("entering event loop");
     event_loop.run_app(&mut app)?;
     app.take_error().map_or(Ok(()), Err)

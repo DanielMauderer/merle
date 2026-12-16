@@ -1,14 +1,14 @@
 use crate::error::{Error, GpuError};
 use crate::gpu::Gpu;
 use crate::image_view::ImageView;
-use crate::info_view::InfoView;
+use crate::info_view::{InfoView, SaveStatus};
 use crate::input::Pointer;
 use crate::viewport::{RotationDirection, Viewport};
-use merle_cull::{Rating, RatingChange, RatingWriter};
+use merle_cull::{CullError, Rating, RatingChange, SidecarData, SidecarStore, SidecarUpdate};
 use merle_loader::{Command, LoaderError, LoaderHandle};
 use merle_photo::MerleImage;
 use std::sync::Arc;
-use tracing::instrument;
+use tracing::{instrument, warn};
 
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::{
@@ -62,14 +62,24 @@ impl State {
         self.pointer.release();
     }
 
-    pub fn set_image(&mut self, image: &MerleImage) {
+    pub fn set_image(
+        &mut self,
+        image: &MerleImage,
+        sidecar: Option<&SidecarData>,
+        status: SaveStatus,
+    ) {
         self.image_view.set_image(&self.gpu.device, &self.gpu.queue, image);
-        self.info_view.set_image(image);
+        self.info_view.set_image(image, sidecar, status);
         self.window.request_redraw();
     }
 
-    pub fn refresh_info(&mut self, image: &MerleImage) {
-        self.info_view.set_image(image);
+    pub fn refresh_info(
+        &mut self,
+        image: &MerleImage,
+        sidecar: Option<&SidecarData>,
+        status: SaveStatus,
+    ) {
+        self.info_view.set_image(image, sidecar, status);
         self.window.request_redraw();
     }
 
@@ -130,7 +140,7 @@ impl State {
 #[derive(Debug)]
 pub enum AppEvent {
     Loaded(Result<Arc<MerleImage>, LoaderError>),
-    RatingSaved(Arc<MerleImage>),
+    SidecarUpdated(SidecarUpdate),
 }
 
 fn rating_change(event: &KeyEvent) -> Option<RatingChange> {
@@ -161,23 +171,27 @@ fn rating_change(event: &KeyEvent) -> Option<RatingChange> {
 pub struct App {
     state: Option<State>,
     loader: LoaderHandle,
-    rating_writer: RatingWriter<MerleImage>,
+    sidecars: SidecarStore,
     pending: Option<Arc<MerleImage>>,
     /// The image on screen, which rating keys apply to.
     current: Option<Arc<MerleImage>>,
+    /// How the last change to `current`'s sidecar went; a conflict stays
+    /// visible until the next successful update.
+    save_status: SaveStatus,
     error: Option<Error>,
     prefetch_started: bool,
 }
 
 impl App {
     #[must_use]
-    pub fn new(loader: LoaderHandle, rating_writer: RatingWriter<MerleImage>) -> Self {
+    pub fn new(loader: LoaderHandle, sidecars: SidecarStore) -> Self {
         Self {
             state: None,
             loader,
-            rating_writer,
+            sidecars,
             pending: None,
             current: None,
+            save_status: SaveStatus::Ok,
             error: None,
             prefetch_started: false,
         }
@@ -185,7 +199,7 @@ impl App {
 
     fn rate(&self, change: RatingChange) {
         if let Some(image) = &self.current {
-            self.rating_writer.send(Arc::clone(image), change);
+            self.sidecars.change(&image.path, change);
         }
     }
 
@@ -194,24 +208,40 @@ impl App {
         event_loop: &ActiveEventLoop,
         image: Result<Arc<MerleImage>, LoaderError>,
     ) {
-        let image = match image {
-            Ok(image) => image,
-            Err(err) => return self.fail(event_loop, err.into()),
-        };
-        match &mut self.state {
-            Some(state) => {
-                state.set_image(&image);
-                self.current = Some(image);
-                self.first_image_uploaded();
-            }
-            None => self.pending = Some(image),
+        match image {
+            Ok(image) => self.show(image),
+            Err(err) => self.fail(event_loop, err.into()),
         }
     }
 
-    fn rating_saved(&mut self, image: &Arc<MerleImage>) {
-        let on_screen = self.current.as_ref().is_some_and(|current| Arc::ptr_eq(current, image));
-        if let (true, Some(state)) = (on_screen, &mut self.state) {
-            state.refresh_info(image);
+    /// Puts `image` on screen, or parks it until the window exists.
+    fn show(&mut self, image: Arc<MerleImage>) {
+        let Some(state) = &mut self.state else {
+            self.pending = Some(image);
+            return;
+        };
+        self.sidecars.load(&image.path);
+        self.save_status = SaveStatus::Ok;
+        let sidecar = self.sidecars.data(&image.path);
+        state.set_image(&image, sidecar.as_ref(), self.save_status);
+        self.current = Some(image);
+        self.first_image_uploaded();
+    }
+
+    fn sidecar_updated(&mut self, update: &SidecarUpdate) {
+        if let Err(err) = &update.outcome {
+            warn!(error = err as &dyn std::error::Error, "sidecar not saved");
+        }
+        let Some(current) = &self.current else { return };
+        if current.path != update.path {
+            return;
+        }
+        self.save_status = match update.outcome {
+            Err(CullError::SidecarConflict { .. }) => SaveStatus::ChangedOnDisk,
+            _ => SaveStatus::Ok,
+        };
+        if let Some(state) = &mut self.state {
+            state.refresh_info(current, Some(&update.data), self.save_status);
         }
     }
 
@@ -253,7 +283,7 @@ impl ApplicationHandler<AppEvent> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
         match event {
             AppEvent::Loaded(image) => self.image_loaded(event_loop, image),
-            AppEvent::RatingSaved(image) => self.rating_saved(&image),
+            AppEvent::SidecarUpdated(update) => self.sidecar_updated(&update),
         }
     }
 
@@ -274,9 +304,7 @@ impl ApplicationHandler<AppEvent> for App {
                 }
                 // After the first frame is presented; this requests the next.
                 if let Some(image) = self.pending.take() {
-                    state.set_image(&image);
-                    self.current = Some(image);
-                    self.first_image_uploaded();
+                    self.show(image);
                 }
             }
             WindowEvent::KeyboardInput { event, .. }

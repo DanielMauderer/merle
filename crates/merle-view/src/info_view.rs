@@ -1,11 +1,10 @@
 use std::fmt::{self, Write as _};
-use std::sync::PoisonError;
 
 use glyphon::{
     Buffer, Cache, Family, FontSystem, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
     TextRenderer, Viewport,
 };
-use merle_cull::Rating;
+use merle_cull::{Rating, SidecarData};
 use merle_photo::{MerleImage, MetaField, MetaValue, Rational, SRational};
 use wgpu::TextureFormat;
 use winit::window::Window;
@@ -18,6 +17,16 @@ enum InfoItem {
     FileName,
     Rating,
     Meta(MetaField),
+}
+
+/// How the last change to the shown photo's sidecar went. UI state, not
+/// sidecar data, so it is passed next to the `SidecarData`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SaveStatus {
+    #[default]
+    Ok,
+    /// The last change lost against a sidecar changed on disk.
+    ChangedOnDisk,
 }
 
 /// Items shown in the overlay, in display order. Stand-in for the user config
@@ -83,8 +92,15 @@ impl InfoView {
         Self { font_system, swash_cache, font_viewport, atlas, text_renderer, text_buffer }
     }
 
-    pub fn set_image(&mut self, image: &MerleImage) {
-        let text = info_string(image, ITEMS);
+    /// `sidecar` is `None` while it is still being read; its lines are
+    /// left out until then.
+    pub fn set_image(
+        &mut self,
+        image: &MerleImage,
+        sidecar: Option<&SidecarData>,
+        status: SaveStatus,
+    ) {
+        let text = info_string(image, sidecar, status, ITEMS);
         self.text_buffer.set_text(
             &text,
             &glyphon::Attrs::new().family(Family::SansSerif),
@@ -126,23 +142,36 @@ impl InfoView {
     }
 }
 
-fn info_string(image: &MerleImage, items: &[InfoItem]) -> String {
+fn info_string(
+    image: &MerleImage,
+    sidecar: Option<&SidecarData>,
+    status: SaveStatus,
+    items: &[InfoItem],
+) -> String {
     let mut out = String::new();
-    for (label, value) in items.iter().filter_map(|&item| format_item(image, item)) {
+    for (label, value) in items.iter().filter_map(|&item| format_item(image, sidecar, status, item))
+    {
         let _ = writeln!(out, "{label}: {value}");
     }
     out
 }
 
-fn format_item(image: &MerleImage, item: InfoItem) -> Option<(&'static str, String)> {
+fn format_item(
+    image: &MerleImage,
+    sidecar: Option<&SidecarData>,
+    status: SaveStatus,
+    item: InfoItem,
+) -> Option<(&'static str, String)> {
     match item {
         InfoItem::FileName => {
             image.path.file_name().map(|name| ("file", name.to_string_lossy().into_owned()))
         }
         InfoItem::Rating => {
-            // A poisoned lock only means a panic elsewhere; the sidecar is still valid.
-            let rating = image.sidecar.lock().unwrap_or_else(PoisonError::into_inner).rating();
-            Some(("rating", format_rating(rating)))
+            let mut text = format_rating(sidecar?.rating);
+            if status == SaveStatus::ChangedOnDisk {
+                text.push_str(" (changed on disk)");
+            }
+            Some(("rating", text))
         }
         InfoItem::Meta(field) => image.metadata.as_ref()?.get(field).map(format_value),
     }
@@ -257,6 +286,8 @@ mod tests {
         };
         let s = info_string(
             &image,
+            None,
+            SaveStatus::Ok,
             &[
                 InfoItem::Meta(MetaField::Fnumber),
                 InfoItem::FileName,
@@ -270,6 +301,22 @@ mod tests {
     #[test]
     fn file_name_shown_without_metadata() {
         let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
-        assert_eq!(info_string(&image, ITEMS), "file: a.NEF\nrating: unrated\n");
+        let sidecar = SidecarData::default();
+        assert_eq!(
+            info_string(&image, Some(&sidecar), SaveStatus::Ok, ITEMS),
+            "file: a.NEF\nrating: unrated\n"
+        );
+    }
+
+    #[test]
+    fn rating_hidden_until_loaded_and_flags_conflict() {
+        let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
+        let items = &[InfoItem::Rating];
+        assert_eq!(info_string(&image, None, SaveStatus::Ok, items), "");
+        let sidecar = SidecarData { rating: Rating::Four };
+        assert_eq!(
+            info_string(&image, Some(&sidecar), SaveStatus::ChangedOnDisk, items),
+            "rating: ★★★★☆ (changed on disk)\n"
+        );
     }
 }

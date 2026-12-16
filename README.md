@@ -21,9 +21,9 @@ merle-view -> merle-photo, merle-loader, merle-cull
 merle-app  -> merle-photo, merle-loader, merle-cull
 ```
 
-`merle-loader` builds on `merle-photo`; `merle-photo` builds on `merle-cull` for
-ratings; `merle-photo-derive` is internal to `merle-photo`; `merle-cull` is a
-leaf crate.
+`merle-loader` builds on `merle-photo`; `merle-photo-derive` is internal to
+`merle-photo`; `merle-cull` is a leaf crate (it owns ratings and their XMP
+sidecars, keyed by photo path).
 
 merle does not decode RAW data itself: `merle-photo` uses
 [rawler](https://crates.io/crates/rawler) for RAW files and
