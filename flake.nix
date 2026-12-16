@@ -28,7 +28,15 @@
         merle-view = pkgs.rustPlatform.buildRustPackage {
           pname = "merle-view";
           inherit (cargoToml.workspace.package) version;
-          src = pkgs.lib.cleanSource ./.;
+          # Drop .cargo/: its `target-cpu=native` would bake the *build*
+          # machine's CPU (e.g. an AVX-512 CI runner feeding the binary cache)
+          # into the binary and SIGILL on older hosts. Package builds target
+          # the generic x86-64 baseline; local `cargo` still uses native.
+          src = pkgs.lib.cleanSourceWith {
+            src = ./.;
+            filter =
+              path: type: pkgs.lib.cleanSourceFilter path type && baseNameOf path != ".cargo";
+          };
           cargoLock = {
             lockFile = ./Cargo.lock;
             # Git dependencies need a fixed-output hash; update it whenever
