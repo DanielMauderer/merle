@@ -167,7 +167,7 @@ fn format_item(
             }
             Some(("rating", text))
         }
-        InfoItem::Meta(field) => image.metadata.as_ref()?.get(field).map(format_value),
+        InfoItem::Meta(field) => image.metadata.get(field).map(format_value),
     }
 }
 
@@ -268,11 +268,11 @@ mod tests {
     fn string_follows_item_order_and_skips_missing() {
         let image = MerleImage {
             path: "/shoot/IMG_0001.CR3".into(),
-            metadata: Some(MerleMetaData {
+            metadata: MerleMetaData {
                 iso_speed: Some(400),
                 fnumber: Some(2.8),
                 ..Default::default()
-            }),
+            },
             ..Default::default()
         };
         let s = info_string(

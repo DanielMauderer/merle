@@ -10,6 +10,7 @@ use merle_photo::PhotoError;
 pub enum LoaderError {
     ReadDir { path: PathBuf, source: io::Error },
     NotInDirectory { path: PathBuf },
+    Unsupported { path: PathBuf },
     LoadImage { path: PathBuf, source: Box<PhotoError> },
     DecodePanic { path: PathBuf },
     Spawn(io::Error),
@@ -20,7 +21,10 @@ impl fmt::Display for LoaderError {
         match self {
             Self::ReadDir { path, .. } => write!(f, "cannot read directory {}", path.display()),
             Self::NotInDirectory { path } => {
-                write!(f, "{} is not a supported image in its directory", path.display())
+                write!(f, "{} is not in its directory", path.display())
+            }
+            Self::Unsupported { path } => {
+                write!(f, "{} is not a supported file type", path.display())
             }
             Self::LoadImage { path, .. } => write!(f, "cannot read image {}", path.display()),
             // The panic message itself already went to the panic hook.
@@ -34,7 +38,9 @@ impl Error for LoaderError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ReadDir { source, .. } | Self::Spawn(source) => Some(source),
-            Self::NotInDirectory { .. } | Self::DecodePanic { .. } => None,
+            Self::NotInDirectory { .. } | Self::Unsupported { .. } | Self::DecodePanic { .. } => {
+                None
+            }
             Self::LoadImage { source, .. } => Some(source.as_ref()),
         }
     }

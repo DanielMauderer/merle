@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use merle_photo::MerleImage;
+use merle_photo::{MerleImage, PhotoKind};
 use tracing::{debug, info, warn};
 
 use crate::LoaderError;
@@ -62,8 +62,11 @@ impl MerleLoader {
         name: &OsStr,
         cb: impl Fn(Result<Arc<MerleImage>, LoaderError>) + Send + 'static,
     ) -> Result<Self, LoaderError> {
-        let files = entries(base_dir)?;
         let path = base_dir.join(name);
+        if PhotoKind::from_path(&path).is_none() {
+            return Err(LoaderError::Unsupported { path });
+        }
+        let files = entries(base_dir)?;
         let file_index =
             files.iter().position(|f| *f == path).ok_or(LoaderError::NotInDirectory { path })?;
         Ok(Self {
@@ -250,16 +253,10 @@ fn entries(base_dir: &Path) -> Result<Vec<PathBuf>, LoaderError> {
     let mut files: Vec<PathBuf> = read_dir
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| p.is_file() && is_raw(p))
+        .filter(|p| p.is_file() && PhotoKind::from_path(p).is_some())
         .collect();
     files.sort();
     Ok(files)
-}
-
-fn is_raw(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("cr2") || e.eq_ignore_ascii_case("cr3"))
 }
 
 #[cfg(test)]
