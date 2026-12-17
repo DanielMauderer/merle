@@ -2,12 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Open a single photo file (RAW via rawler, JPEG/PNG via image): embedded
+//! Open a single photo file (RAW via rawler, JPEG via image): embedded
 //! preview, orientation, AF points and metadata. One file, synchronous, no
 //! caching.
 
 pub use crate::error::PhotoError;
-use image::{DynamicImage, GenericImageView, RgbaImage};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageReader, RgbaImage};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -30,16 +30,75 @@ pub fn warm_up() {
     raw_loader();
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PhotoKind {
+    #[default]
+    Raw,
+    Jpeg,
+}
+
+impl PhotoKind {
+    const RAW_EXTENSIONS: [&str; 2] = ["cr2", "cr3"];
+    const JPEG_EXTENSIONS: [&str; 2] = ["jpg", "jpeg"];
+
+    #[must_use]
+    pub fn from_path(path: &Path) -> Option<Self> {
+        let ext = path.extension()?.to_str()?;
+        let is = |list: &[&str]| list.iter().any(|e| ext.eq_ignore_ascii_case(e));
+        if is(&Self::RAW_EXTENSIONS) {
+            Some(Self::Raw)
+        } else if is(&Self::JPEG_EXTENSIONS) {
+            Some(Self::Jpeg)
+        } else {
+            None
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MerleImage {
     pub path: PathBuf,
+    pub kind: PhotoKind,
     pub preview_image: DynamicImage,
-    pub metadata: Option<MerleMetaData>,
+    pub metadata: MerleMetaData,
 }
 
 impl MerleImage {
     #[instrument(skip_all, fields(path = %path.display(), width = field::Empty, height = field::Empty))]
     pub fn open(path: &Path) -> Result<Self, PhotoError> {
+        let image = match PhotoKind::from_path(path) {
+            Some(PhotoKind::Raw) => Self::open_raw(path)?,
+            Some(PhotoKind::Jpeg) => Self::open_jpeg(path)?,
+            None => return Err(PhotoError::Unsupported { path: path.to_owned() }),
+        };
+        let (width, height) = image.dimensions();
+        Span::current().record("width", width).record("height", height);
+        Ok(image)
+    }
+
+    fn open_jpeg(path: &Path) -> Result<Self, PhotoError> {
+        let image_err =
+            |source| PhotoError::Image { path: path.to_owned(), source: Box::new(source) };
+        let mut decoder = debug_span!("jpeg_decoder")
+            .in_scope(|| ImageReader::open(path))
+            .map_err(|source| PhotoError::Read { path: path.to_owned(), source })?
+            .into_decoder()
+            .map_err(image_err)?;
+        let has_exif = matches!(decoder.exif_metadata(), Ok(Some(_)));
+        let orientation =
+            has_exif.then(|| decoder.orientation().ok()).flatten().map(|o| u16::from(o.to_exif()));
+        let preview_image = debug_span!("jpeg_decode")
+            .in_scope(|| DynamicImage::from_decoder(decoder))
+            .map_err(image_err)?;
+        Ok(Self {
+            path: path.to_owned(),
+            kind: PhotoKind::Jpeg,
+            preview_image,
+            metadata: MerleMetaData { orientation, ..Default::default() },
+        })
+    }
+
+    fn open_raw(path: &Path) -> Result<Self, PhotoError> {
         let loader = raw_loader();
         let source = debug_span!("raw_source")
             .in_scope(|| rawler::rawsource::RawSource::new_lazy(path))
@@ -61,8 +120,6 @@ impl MerleImage {
             decoder.raw_metadata(&source, &rawler::decoders::RawDecodeParams::default()).map_err(
                 |source| PhotoError::Metadata { path: path.to_owned(), source: Box::new(source) },
             )?;
-        let (width, height) = preview_image.dimensions();
-        Span::current().record("width", width).record("height", height);
 
         let metadata = MerleMetaData {
             orientation: raw_metadata.exif.orientation,
@@ -77,7 +134,7 @@ impl MerleImage {
             lens_make: raw_metadata.exif.lens_make,
             lens_model: raw_metadata.exif.lens_model,
         };
-        Ok(Self { path: path.to_owned(), preview_image, metadata: Some(metadata) })
+        Ok(Self { path: path.to_owned(), kind: PhotoKind::Raw, preview_image, metadata })
     }
 
     #[must_use]
@@ -125,4 +182,72 @@ fn to_rgba8(image: &DynamicImage, threads: NonZeroUsize) -> RgbaImage {
     });
 
     rgba
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::codecs::jpeg::JpegEncoder;
+    use image::{ImageEncoder, RgbImage};
+    use std::fs;
+
+    /// A minimal big-endian TIFF/EXIF block holding only `Orientation`.
+    fn exif_orientation(value: u8) -> Vec<u8> {
+        let mut exif = b"MM\x00\x2a\x00\x00\x00\x08".to_vec();
+        exif.extend_from_slice(&[0, 1]); // one entry
+        exif.extend_from_slice(&[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0]);
+        exif.extend_from_slice(&[0, 0, 0, 0]); // no next IFD
+        exif
+    }
+
+    fn write_jpeg(name: &str, exif: Option<Vec<u8>>) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("merle-photo-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        let path = dir.join(name);
+        let pixels = RgbImage::from_pixel(6, 4, image::Rgb([200, 100, 50]));
+        let mut encoder = JpegEncoder::new(fs::File::create(&path).expect("create jpeg"));
+        if let Some(exif) = exif {
+            encoder.set_exif_metadata(exif).expect("jpeg takes exif");
+        }
+        encoder.write_image(&pixels, 6, 4, image::ExtendedColorType::Rgb8).expect("encode jpeg");
+        path
+    }
+
+    #[test]
+    fn kind_from_extension_ignores_case() {
+        for (name, kind) in [
+            ("a.CR3", Some(PhotoKind::Raw)),
+            ("a.cr2", Some(PhotoKind::Raw)),
+            ("a.jpg", Some(PhotoKind::Jpeg)),
+            ("a.JPEG", Some(PhotoKind::Jpeg)),
+            ("a.png", None),
+            ("a.jpg.xmp", None),
+            ("jpg", None),
+        ] {
+            assert_eq!(PhotoKind::from_path(Path::new(name)), kind, "{name}");
+        }
+    }
+
+    #[test]
+    fn opens_jpeg_without_exif() {
+        let path = write_jpeg("plain.jpg", None);
+        let image = MerleImage::open(&path).expect("open jpeg");
+        assert_eq!(image.kind, PhotoKind::Jpeg);
+        assert_eq!(image.dimensions(), (6, 4));
+        assert_eq!(image.metadata.orientation, None);
+    }
+
+    #[test]
+    fn jpeg_orientation_comes_from_exif() {
+        let path = write_jpeg("portrait.JPEG", Some(exif_orientation(6)));
+        let image = MerleImage::open(&path).expect("open jpeg");
+        assert_eq!(image.metadata.orientation, Some(6));
+    }
+
+    #[test]
+    fn unsupported_extension_is_rejected_before_reading() {
+        let err =
+            MerleImage::open(Path::new("/does/not/exist.png")).expect_err("png must be rejected");
+        assert!(matches!(err, PhotoError::Unsupported { .. }), "{err:?}");
+    }
 }
