@@ -27,7 +27,8 @@ sidecars, keyed by photo path).
 
 merle does not decode RAW data itself: `merle-photo` uses
 [rawler](https://crates.io/crates/rawler) for RAW files and
-[image](https://crates.io/crates/image) for JPEG (`.jpg`/`.jpeg`). What merle adds on top
+[image](https://crates.io/crates/image) for raster formats (JPEG, PNG, TIFF, WebP, …;
+not AVIF or HEIF). What merle adds on top
 is reading AF points from the maker notes.
 
 ## Installing

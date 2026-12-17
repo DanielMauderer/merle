@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Open a single photo file (RAW via rawler, JPEG via image): embedded
+//! Open a single photo file (RAW via rawler, raster formats via image): embedded
 //! preview, orientation, AF points and metadata. One file, synchronous, no
 //! caching.
 
@@ -34,12 +34,19 @@ pub fn warm_up() {
 pub enum PhotoKind {
     #[default]
     Raw,
-    Jpeg,
+    Raster,
 }
 
 impl PhotoKind {
-    const RAW_EXTENSIONS: [&str; 2] = ["cr2", "cr3"];
-    const JPEG_EXTENSIONS: [&str; 2] = ["jpg", "jpeg"];
+    const RAW_EXTENSIONS: [&str; 31] = [
+        "3fr", "ari", "arq", "arw", "cr2", "cr3", "crm", "crw", "dcr", "dcs", "dng", "erf", "fff",
+        "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "ori", "pef", "qtk", "raf", "raw",
+        "rw2", "rwl", "srw", "sti", "x3f",
+    ];
+    const RASTER_EXTENSIONS: [&str; 18] = [
+        "bmp", "dds", "ff", "ico", "jfif", "jpeg", "jpg", "pam", "pbm", "pgm", "png", "pnm", "ppm",
+        "qoi", "tga", "tif", "tiff", "webp",
+    ];
 
     #[must_use]
     pub fn from_path(path: &Path) -> Option<Self> {
@@ -47,8 +54,8 @@ impl PhotoKind {
         let is = |list: &[&str]| list.iter().any(|e| ext.eq_ignore_ascii_case(e));
         if is(&Self::RAW_EXTENSIONS) {
             Some(Self::Raw)
-        } else if is(&Self::JPEG_EXTENSIONS) {
-            Some(Self::Jpeg)
+        } else if is(&Self::RASTER_EXTENSIONS) {
+            Some(Self::Raster)
         } else {
             None
         }
@@ -68,7 +75,7 @@ impl MerleImage {
     pub fn open(path: &Path) -> Result<Self, PhotoError> {
         let image = match PhotoKind::from_path(path) {
             Some(PhotoKind::Raw) => Self::open_raw(path)?,
-            Some(PhotoKind::Jpeg) => Self::open_jpeg(path)?,
+            Some(PhotoKind::Raster) => Self::open_raster(path)?,
             None => return Err(PhotoError::Unsupported { path: path.to_owned() }),
         };
         let (width, height) = image.dimensions();
@@ -76,10 +83,10 @@ impl MerleImage {
         Ok(image)
     }
 
-    fn open_jpeg(path: &Path) -> Result<Self, PhotoError> {
+    fn open_raster(path: &Path) -> Result<Self, PhotoError> {
         let image_err =
             |source| PhotoError::Image { path: path.to_owned(), source: Box::new(source) };
-        let mut decoder = debug_span!("jpeg_decoder")
+        let mut decoder = debug_span!("raster_decoder")
             .in_scope(|| ImageReader::open(path))
             .map_err(|source| PhotoError::Read { path: path.to_owned(), source })?
             .into_decoder()
@@ -87,12 +94,12 @@ impl MerleImage {
         let has_exif = matches!(decoder.exif_metadata(), Ok(Some(_)));
         let orientation =
             has_exif.then(|| decoder.orientation().ok()).flatten().map(|o| u16::from(o.to_exif()));
-        let preview_image = debug_span!("jpeg_decode")
+        let preview_image = debug_span!("raster_decode")
             .in_scope(|| DynamicImage::from_decoder(decoder))
             .map_err(image_err)?;
         Ok(Self {
             path: path.to_owned(),
-            kind: PhotoKind::Jpeg,
+            kind: PhotoKind::Raster,
             preview_image,
             metadata: MerleMetaData { orientation, ..Default::default() },
         })
@@ -218,9 +225,21 @@ mod tests {
         for (name, kind) in [
             ("a.CR3", Some(PhotoKind::Raw)),
             ("a.cr2", Some(PhotoKind::Raw)),
-            ("a.jpg", Some(PhotoKind::Jpeg)),
-            ("a.JPEG", Some(PhotoKind::Jpeg)),
-            ("a.png", None),
+            ("a.NEF", Some(PhotoKind::Raw)),
+            ("a.dng", Some(PhotoKind::Raw)),
+            ("a.3FR", Some(PhotoKind::Raw)),
+            ("a.jpg", Some(PhotoKind::Raster)),
+            ("a.JPEG", Some(PhotoKind::Raster)),
+            ("a.png", Some(PhotoKind::Raster)),
+            ("a.TIF", Some(PhotoKind::Raster)),
+            ("a.webp", Some(PhotoKind::Raster)),
+            ("a.avif", None),
+            ("a.HEIC", None),
+            ("a.hif", None),
+            ("a.hdr", None),
+            ("a.EXR", None),
+            ("a.gif", None),
+            ("a.apng", None),
             ("a.jpg.xmp", None),
             ("jpg", None),
         ] {
@@ -229,10 +248,23 @@ mod tests {
     }
 
     #[test]
+    fn raw_extensions_match_rawler() {
+        let mut ours: Vec<String> =
+            PhotoKind::RAW_EXTENSIONS.iter().map(|e| e.to_ascii_lowercase()).collect();
+        let mut theirs: Vec<String> = rawler::decoders::supported_extensions()
+            .iter()
+            .map(|e| e.to_ascii_lowercase())
+            .collect();
+        ours.sort();
+        theirs.sort();
+        assert_eq!(ours, theirs);
+    }
+
+    #[test]
     fn opens_jpeg_without_exif() {
         let path = write_jpeg("plain.jpg", None);
         let image = MerleImage::open(&path).expect("open jpeg");
-        assert_eq!(image.kind, PhotoKind::Jpeg);
+        assert_eq!(image.kind, PhotoKind::Raster);
         assert_eq!(image.dimensions(), (6, 4));
         assert_eq!(image.metadata.orientation, None);
     }
@@ -247,7 +279,7 @@ mod tests {
     #[test]
     fn unsupported_extension_is_rejected_before_reading() {
         let err =
-            MerleImage::open(Path::new("/does/not/exist.png")).expect_err("png must be rejected");
+            MerleImage::open(Path::new("/does/not/exist.avif")).expect_err("avif must be rejected");
         assert!(matches!(err, PhotoError::Unsupported { .. }), "{err:?}");
     }
 }
