@@ -1,0 +1,41 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: leica-d-lux-typ-109.RWL
+kind: Raw
+preview: 1920x1280 Rgb8
+preview_blake3: e7db832b23bfa9c6b93b0695b2aa32e4bd0386443f4421e3e1415227eea19d17
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 10,
+            d: 600,
+        },
+    ),
+    fnumber: Some(
+        2.5,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        500,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 100,
+        },
+    ),
+    max_aperture_value: Some(
+        1.53125,
+    ),
+    focal_length: Some(
+        10.9,
+    ),
+    lens_make: None,
+    lens_model: None,
+}

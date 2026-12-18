@@ -75,6 +75,7 @@
           rustfmt
           clippy
           cargo-nextest
+          cargo-insta
           bacon
           rust-analyzer
           cargo-deny

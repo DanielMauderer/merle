@@ -1,0 +1,43 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: pentax-k-5.PEF
+kind: Raw
+preview: 640x424 Rgb8
+preview_blake3: 51acae888d0e9527d8b2a1a39fb0fb10edae19530ee1c032fd37aca9f26f2a68
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 3,
+            d: 10,
+        },
+    ),
+    fnumber: Some(
+        2.8,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        160,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        90.0,
+    ),
+    lens_make: Some(
+        "Tamron",
+    ),
+    lens_model: Some(
+        "Tamron SP AF 90mm F2.8 (172E)",
+    ),
+}

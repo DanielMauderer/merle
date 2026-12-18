@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: canon-eos-r7-craw.CR3
+kind: Raw
+preview: 6960x4640 Rgb8
+preview_blake3: 04704654fee22e9a882145e526178c00fd176add338296f82979875d71bfa8db
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 400,
+        },
+    ),
+    fnumber: Some(
+        8.0,
+    ),
+    aperture_value: Some(
+        6.0,
+    ),
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: -2,
+            d: 3,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        150.0,
+    ),
+    lens_make: Some(
+        "Canon",
+    ),
+    lens_model: Some(
+        "RF-S 18-150mm F3.5-6.3 IS STM",
+    ),
+}

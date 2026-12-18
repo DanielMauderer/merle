@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: nikon-d750.NEF
+kind: Raw
+preview: 6016x4016 Rgb8
+preview_blake3: 917ed7e721010ea2a2653374e330bbffb68513b2acd5a3822aab68ff3790fd2b
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 10,
+            d: 300,
+        },
+    ),
+    fnumber: Some(
+        1.8,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 6,
+        },
+    ),
+    max_aperture_value: Some(
+        1.6,
+    ),
+    focal_length: Some(
+        35.0,
+    ),
+    lens_make: Some(
+        "Tamron",
+    ),
+    lens_model: Some(
+        "SP 35mm f/1.8 Di VC USD (F012)",
+    ),
+}

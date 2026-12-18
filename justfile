@@ -49,6 +49,16 @@ app *ARGS:
 view *ARGS:
     cargo run -p merle-view -- "$@"
 
-# Download CC0 Canon CR2/CR3 sample RAWs into testdata/raw
+# Download CC0 sample RAWs into testdata/raw (`--full`: one per extension, ~0.9 GB)
 samples *ARGS:
     ./scripts/fetch-samples.sh "$@"
+
+# Snapshot-test the quick RAW subset (downloads it first)
+test-samples:
+    ./scripts/fetch-samples.sh
+    MERLE_SAMPLES_DIR=testdata/raw cargo nextest run -p merle-photo --test samples
+
+# Snapshot-test every RAW sample, as CI does (downloads ~0.9 GB first)
+test-samples-full:
+    ./scripts/fetch-samples.sh --full
+    MERLE_SAMPLES_DIR=testdata/raw MERLE_SAMPLES_SET=full cargo nextest run -p merle-photo --test samples

@@ -1,0 +1,41 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: nikon-coolpix-p1000.NRW
+kind: Raw
+preview: 4608x3456 Rgb8
+preview_blake3: d7e0b5f956c73e3a08344208309fd9639bba8b8a726ff69fb914b6493a4c0e04
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 10,
+            d: 600,
+        },
+    ),
+    fnumber: Some(
+        8.0,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: Some(
+        3.0,
+    ),
+    focal_length: Some(
+        89.9,
+    ),
+    lens_make: None,
+    lens_model: None,
+}

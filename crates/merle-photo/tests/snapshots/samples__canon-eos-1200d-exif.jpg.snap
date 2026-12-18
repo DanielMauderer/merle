@@ -1,0 +1,23 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: canon-eos-1200d-exif.jpg
+kind: Raster
+preview: 1280x853 Rgb8
+preview_blake3: a4cdcbaa7775c425c55d1726aabebe8874fc2c50ccd818260c64320b6d85f28c
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: None,
+    fnumber: None,
+    aperture_value: None,
+    iso_speed_ratings: None,
+    iso_speed: None,
+    exposure_bias: None,
+    max_aperture_value: None,
+    focal_length: None,
+    lens_make: None,
+    lens_model: None,
+}

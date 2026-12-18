@@ -14,5 +14,15 @@ merle-photo-derive.workspace = true
 rawler.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+blake3.workspace = true
+insta.workspace = true
+libtest-mimic.workspace = true
+
+# Snapshot tests over real files; one trial per file, see the test's docs.
+[[test]]
+name = "samples"
+harness = false
+
 [lints]
 workspace = true

@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: canon-eos-100d.CR2
+kind: Raw
+preview: 5184x3456 Rgb8
+preview_blake3: c6b50170da6d1acdd9ff93ecfc434b34cc874cf5d69e8217b4da4ab2dba6e9d2
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 200,
+        },
+    ),
+    fnumber: Some(
+        11.0,
+    ),
+    aperture_value: Some(
+        7.0,
+    ),
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 1,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        43.0,
+    ),
+    lens_make: Some(
+        "Canon",
+    ),
+    lens_model: Some(
+        "EF-S 18-55mm f/3.5-5.6 IS STM",
+    ),
+}

@@ -1,0 +1,43 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: hasselblad-x1d-ii-50c.3FR
+kind: Raw
+preview: 4136x3100 Rgb8
+preview_blake3: d495bda0c4a2fecefbab956e57e527aea5ea206f4aefabb02305c7bac700684e
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 2000,
+        },
+    ),
+    fnumber: Some(
+        4.0,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 1,
+            d: 3,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        80.0,
+    ),
+    lens_make: Some(
+        "Hasselblad",
+    ),
+    lens_model: Some(
+        "XCD 80",
+    ),
+}

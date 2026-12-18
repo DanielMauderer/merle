@@ -1,0 +1,21 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: clun-lake-no-exif.jpg
+kind: Raster
+preview: 1000x718 Rgb8
+preview_blake3: 405005755e7916516dc9342b38b834065e822f27732b459a9c7b46d263741faa
+metadata: MerleMetaData {
+    orientation: None,
+    exposure_time: None,
+    fnumber: None,
+    aperture_value: None,
+    iso_speed_ratings: None,
+    iso_speed: None,
+    exposure_bias: None,
+    max_aperture_value: None,
+    focal_length: None,
+    lens_make: None,
+    lens_model: None,
+}

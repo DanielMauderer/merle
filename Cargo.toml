@@ -26,6 +26,10 @@ crossbeam-channel = "0.5.17"
 bytemuck = { version="1.25.2",features = [ "derive" ]}
 glyphon = {version="0.12"}
 xmp_toolkit = "2.0.0"
+# Test-only
+insta = "1.49.0"
+libtest-mimic = "0.8.2"
+blake3 = "1.8.9"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"

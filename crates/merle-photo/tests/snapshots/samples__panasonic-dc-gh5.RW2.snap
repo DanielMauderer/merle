@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: panasonic-dc-gh5.RW2
+kind: Raw
+preview: 1920x1440 Rgb8
+preview_blake3: e6c03984dc7668630e925d5470cdb47daf5f793a292a9910eafd0ebce803b990
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 10,
+            d: 2500,
+        },
+    ),
+    fnumber: Some(
+        5.6,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        400,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 100,
+        },
+    ),
+    max_aperture_value: Some(
+        3.6953125,
+    ),
+    focal_length: Some(
+        27.0,
+    ),
+    lens_make: Some(
+        "Leica",
+    ),
+    lens_model: Some(
+        "DG Vario-Elmarit 12-60mm F2.8-4 Asph. Power OIS",
+    ),
+}

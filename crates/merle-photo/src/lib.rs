@@ -38,10 +38,11 @@ pub enum PhotoKind {
 }
 
 impl PhotoKind {
-    const RAW_EXTENSIONS: [&str; 31] = [
-        "3fr", "ari", "arq", "arw", "cr2", "cr3", "crm", "crw", "dcr", "dcs", "dng", "erf", "fff",
-        "iiq", "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "ori", "pef", "qtk", "raf", "raw",
-        "rw2", "rwl", "srw", "sti", "x3f",
+    /// Formats rawler can extract a preview from. rawler knows more (see the
+    /// `raw_extensions_match_rawler` test), but has no preview for those.
+    const RAW_EXTENSIONS: [&str; 17] = [
+        "3fr", "arq", "arw", "cr2", "cr3", "crm", "dng", "fff", "nef", "nrw", "orf", "ori", "pef",
+        "raf", "rw2", "rwl", "sti",
     ];
     const RASTER_EXTENSIONS: [&str; 18] = [
         "bmp", "dds", "ff", "ico", "jfif", "jpeg", "jpg", "pam", "pbm", "pgm", "png", "pnm", "ppm",
@@ -228,6 +229,8 @@ mod tests {
             ("a.NEF", Some(PhotoKind::Raw)),
             ("a.dng", Some(PhotoKind::Raw)),
             ("a.3FR", Some(PhotoKind::Raw)),
+            ("a.X3F", None),
+            ("a.srw", None),
             ("a.jpg", Some(PhotoKind::Raster)),
             ("a.JPEG", Some(PhotoKind::Raster)),
             ("a.png", Some(PhotoKind::Raster)),
@@ -247,10 +250,23 @@ mod tests {
         }
     }
 
+    /// Extensions rawler decodes but cannot extract a preview from: the file
+    /// has none (ari, Panasonic raw), or rawler's decoder does not implement
+    /// `preview_image`.
+    const NO_PREVIEW_EXTENSIONS: [&str; 14] = [
+        "ari", "crw", "dcr", "dcs", "erf", "iiq", "kdc", "mef", "mos", "mrw", "qtk", "raw", "srw",
+        "x3f",
+    ];
+
+    /// Every rawler extension is either supported or deliberately left out,
+    /// so a format rawler adds or drops fails here.
     #[test]
     fn raw_extensions_match_rawler() {
-        let mut ours: Vec<String> =
-            PhotoKind::RAW_EXTENSIONS.iter().map(|e| e.to_ascii_lowercase()).collect();
+        let mut ours: Vec<String> = PhotoKind::RAW_EXTENSIONS
+            .iter()
+            .chain(&NO_PREVIEW_EXTENSIONS)
+            .map(|e| e.to_ascii_lowercase())
+            .collect();
         let mut theirs: Vec<String> = rawler::decoders::supported_extensions()
             .iter()
             .map(|e| e.to_ascii_lowercase())

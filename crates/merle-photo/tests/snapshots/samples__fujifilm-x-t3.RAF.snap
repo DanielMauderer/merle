@@ -1,0 +1,47 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: fujifilm-x-t3.RAF
+kind: Raw
+preview: 4416x2944 Rgb8
+preview_blake3: bd6c6cd5e95372c1a7bf2fff75b7172eb185bfef6c739a0ec7c96bec0fb61fc9
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 10,
+            d: 40,
+        },
+    ),
+    fnumber: Some(
+        3.6,
+    ),
+    aperture_value: Some(
+        3.7,
+    ),
+    iso_speed_ratings: Some(
+        160,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 100,
+        },
+    ),
+    max_aperture_value: Some(
+        2.0,
+    ),
+    focal_length: Some(
+        35.0,
+    ),
+    lens_make: Some(
+        "FUJIFILM",
+    ),
+    lens_model: Some(
+        "XF35mmF2 R WR",
+    ),
+}

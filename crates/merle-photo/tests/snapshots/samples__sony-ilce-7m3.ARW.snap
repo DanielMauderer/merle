@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: sony-ilce-7m3.ARW
+kind: Raw
+preview: 1616x1080 Rgb8
+preview_blake3: 0bc385ef10c5ad37aba4350e079bd3cf5c361fbe5e143ee45018bef932ba6f17
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 50,
+        },
+    ),
+    fnumber: Some(
+        4.0,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        400,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: Some(
+        2.96875,
+    ),
+    focal_length: Some(
+        32.0,
+    ),
+    lens_make: Some(
+        "Sony",
+    ),
+    lens_model: Some(
+        "FE 16-35mm F2.8 GM",
+    ),
+}
