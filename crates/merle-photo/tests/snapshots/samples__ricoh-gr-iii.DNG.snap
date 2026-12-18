@@ -1,0 +1,39 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: ricoh-gr-iii.DNG
+kind: Raw
+preview: 6000x4000 Rgb8
+preview_blake3: 581960cd19fdcf1f7a7e306edc034ce66c5745902d5263feefaf6443d7aefeef
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 400,
+        },
+    ),
+    fnumber: Some(
+        5.0,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        18.3,
+    ),
+    lens_make: None,
+    lens_model: None,
+}

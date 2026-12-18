@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: olympus-e-m1-mark-ii.ORI
+kind: Raw
+preview: 3200x2400 Rgb8
+preview_blake3: ef6edb85546559f426708e4eaf19299185f4a6eee9709867c29f2ededf25b1a2
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 40,
+        },
+    ),
+    fnumber: Some(
+        2.8,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        400,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: Some(
+        3.0,
+    ),
+    focal_length: Some(
+        28.0,
+    ),
+    lens_make: Some(
+        "Olympus",
+    ),
+    lens_model: Some(
+        "M.Zuiko Digital ED 12-40mm F2.8 Pro",
+    ),
+}

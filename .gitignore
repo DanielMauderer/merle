@@ -3,3 +3,6 @@
 /.direnv
 /.claude
 /testdata/raw/
+# insta: snapshots awaiting review
+*.snap.new
+*.pending-snap

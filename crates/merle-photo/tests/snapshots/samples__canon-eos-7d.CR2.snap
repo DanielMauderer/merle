@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: canon-eos-7d.CR2
+kind: Raw
+preview: 5184x3456 Rgb8
+preview_blake3: 802d678f271c3f3b4a7b381ec73e5bb34dc3a00fc2f2d5e383df850ba3fbc086
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 25,
+        },
+    ),
+    fnumber: Some(
+        3.5,
+    ),
+    aperture_value: Some(
+        3.625,
+    ),
+    iso_speed_ratings: Some(
+        1250,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 1,
+        },
+    ),
+    max_aperture_value: None,
+    focal_length: Some(
+        15.0,
+    ),
+    lens_make: Some(
+        "Canon",
+    ),
+    lens_model: Some(
+        "EF-S 15-85mm f/3.5-5.6 IS USM",
+    ),
+}

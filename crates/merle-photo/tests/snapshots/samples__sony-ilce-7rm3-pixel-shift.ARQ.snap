@@ -1,0 +1,43 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: sony-ilce-7rm3-pixel-shift.ARQ
+kind: Raw
+preview: 1616x1080 Rgb8
+preview_blake3: 11211891d62c151f90f25ad4fa9ce9fd6f00cd1c888bf5922c74df23bf887d6e
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 30,
+        },
+    ),
+    fnumber: Some(
+        2.8,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: Some(
+        0.96875,
+    ),
+    focal_length: Some(
+        24.0,
+    ),
+    lens_make: None,
+    lens_model: Some(
+        "FE 24mm F1.4 GM",
+    ),
+}

@@ -1,0 +1,21 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: canon-eos-1d.TIF
+kind: Raster
+preview: 288x192 Rgb8
+preview_blake3: 685ad09e6d2accc39b40cbed7586701968a5054df787cfad6316cf2d83441643
+metadata: MerleMetaData {
+    orientation: None,
+    exposure_time: None,
+    fnumber: None,
+    aperture_value: None,
+    iso_speed_ratings: None,
+    iso_speed: None,
+    exposure_bias: None,
+    max_aperture_value: None,
+    focal_length: None,
+    lens_make: None,
+    lens_model: None,
+}

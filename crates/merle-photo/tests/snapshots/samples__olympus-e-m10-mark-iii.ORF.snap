@@ -1,0 +1,45 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: olympus-e-m10-mark-iii.ORF
+kind: Raw
+preview: 3200x2400 Rgb8
+preview_blake3: 2b30fe05208608758abc75ae8c5c69b21ffe6777b2207b14de07647b00335ba8
+metadata: MerleMetaData {
+    orientation: Some(
+        1,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 1,
+            d: 500,
+        },
+    ),
+    fnumber: Some(
+        5.0,
+    ),
+    aperture_value: None,
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10,
+        },
+    ),
+    max_aperture_value: Some(
+        1.6953125,
+    ),
+    focal_length: Some(
+        17.0,
+    ),
+    lens_make: Some(
+        "Olympus",
+    ),
+    lens_model: Some(
+        "M.Zuiko Digital 17mm F1.8",
+    ),
+}

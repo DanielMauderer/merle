@@ -75,8 +75,18 @@ just ci         # everything CI runs: fmt-check, lint, test, deny, typos
 
 `just samples` downloads a few Canon RAWs (EOS R7 CR3 RAW + C-RAW, EOS 7D CR2,
 EOS 100D CR2, ~94 MB) from [raw.pixls.us](https://raw.pixls.us) into
-`testdata/raw/` (git-ignored). The files are CC0 1.0 (public domain) and are
-checked against pinned sha256 sums; reruns skip files that are already valid.
+`testdata/raw/` (git-ignored); `just samples --full` adds one sample per
+supported RAW extension (~0.9 GB). The list lives in `testdata/raw-samples.txt`.
+The files are CC0 1.0 (public domain) and are checked against pinned sha256
+sums; reruns skip files that are already valid.
+
+## Snapshot tests
+
+`crates/merle-photo/tests/samples.rs` opens real files and snapshots the result
+with [insta](https://insta.rs): metadata, preview size and a hash of the preview
+pixels. The committed JPEGs in `testdata/fixtures/` always run (Linux only); the
+RAW samples run with `just test-samples` (quick set) or `just test-samples-full`
+(what CI runs). Review changed snapshots with `cargo insta review`.
 
 ## License
 

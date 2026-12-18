@@ -63,3 +63,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --workspace --all-targets
       - run: cargo test --workspace
+
+  samples:
+    name: RAW sample snapshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      # ~0.9 GB from raw.pixls.us. A manifest change restores the previous
+      # cache and the script only downloads what is new or changed.
+      - uses: actions/cache@v4
+        with:
+          path: testdata/raw
+          key: raw-samples-${{ hashFiles('testdata/raw-samples.txt') }}
+          restore-keys: raw-samples-
+      - run: scripts/fetch-samples.sh --full
+      - run: cargo test -p merle-photo --test samples
+        env:
+          MERLE_SAMPLES_DIR: testdata/raw
+          MERLE_SAMPLES_SET: full

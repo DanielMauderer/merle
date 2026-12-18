@@ -1,0 +1,31 @@
+# RAW samples for the snapshot tests in crates/merle-photo/tests/samples.rs.
+#
+# Read by scripts/fetch-samples.sh (download) and by the tests (which files to
+# expect). Every file comes from https://raw.pixls.us and is CC0 1.0; samples
+# under any other license must not be added here.
+#
+# Format: local name | set | path under https://raw.pixls.us/data/ | sha256
+#   set: `quick` runs locally by default, `full` adds one file per supported
+#        extension (CI). crm has no CC0 sample. Extensions merle does not
+#        support (no preview from rawler) are not listed either.
+
+canon-eos-r7-raw.CR3|quick|Canon/EOS R7/443A0157.CR3|887439cb1a45becd6a5c85fe75ae10e6c520a9f13a8b9ed077c6cf5d7c37700c
+canon-eos-r7-craw.CR3|quick|Canon/EOS R7/443A0159.CR3|10a18e3f01ca9cd93408496d3853388ef140830548bfeed4237e40f967eb9d5c
+canon-eos-7d.CR2|quick|Canon/EOS 7D/RAW_CANON_EOS_7D-raw.CR2|b5e47c5fcf7332ac03e0134926f17a338a42e68c1fd7f83e16f45f4b767544e8
+canon-eos-100d.CR2|quick|Canon/EOS 100D/IMG_3721.CR2|85e62ea5ea658684964a61696660ffccca2a0c60fc1a2a72b30e6357a095f5e7
+
+hasselblad-x1d-ii-50c.3FR|full|Hasselblad/X1D II 50C/MKW_20200429_0004569.3FR|809d498263d6f07cbaa4b9a5be97933057b4ab21e7243bb7afbe3862f3b48b47
+sony-ilce-7rm3-pixel-shift.ARQ|full|Sony/ILCE-7RM3/Indoor_Multi-20190712-094102.ARQ|67af1f9f4cff82bd182f3fc48e95d39ae7d8352595e3c72f3386c9dee114f27d
+sony-ilce-7m3.ARW|full|Sony/ILCE-7M3/_DSC0009.ARW|250784580ea527442c09004417bb0eead484f2bf3ee8f9121a776ac65bb50d0f
+ricoh-gr-iii.DNG|full|Ricoh/GR III/R0000357.DNG|05513ee72f7cac4165534c9f64995412084f414a033c80c473c79fd94154292e
+hasselblad-x1d-ii-50c.fff|full|Hasselblad/X1D II 50C/x1d-II-sample-02.fff|8c2451b3478fb529b4e9bd51ed3267999ce26eb1fcb5c3b93c3ae7bc56267794
+nikon-d750.NEF|full|Nikon/D750/lossless_compressed_14_bit.NEF|f90deb2819863f5a6ca9913c255fdd83a94963f4284eb88df9d389da7a6c7665
+nikon-coolpix-p1000.NRW|full|Nikon/COOLPIX P1000/DSCN1113.NRW|1d9470ee083f914e51aa0be782161b432f27f87dbef551a59ec435f5dbc289dd
+olympus-e-m10-mark-iii.ORF|full|Olympus/E-M10 Mark III/PA080192.ORF|11d90cbb564ad2c660c7a8d5d81d99c2c018aa27fdec45ed6c461fa5d24f942b
+olympus-e-m1-mark-ii.ORI|full|Olympus/E-M1MarkII/Olympus_EM1mk2__HIRES_50MP.ORI|8af918366ed969c6dddf5a48b8810fec1024858d22c75c5f1ac1a5c750a57a1f
+pentax-k-5.PEF|full|Pentax/K-5/_MAR0544.PEF|1fefefbccd73ba05c71f49b724e1f52bb343e2ac4f52f3bc93d828f5ee02cf6c
+fujifilm-x-t3.RAF|full|Fujifilm/X-T3/AFXT2721.RAF|95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754
+panasonic-dc-gh5.RW2|full|Panasonic/DC-GH5/_T012013.RW2|56d0e3ad08c662c59763502c18fe9519918baae3a25f4d4242d09df7fa2db6a2
+leica-d-lux-typ-109.RWL|full|Leica/D-LUX (Typ 109)/pic_3-2.RWL|eada8c86881d4c289ed8d53f141b50c755014d0140da191bbc7caf94269a9275
+sinarback-evolution-75.sti|full|Sinarback/Sinarback eVolution 75, Sinar p3  f3/Tomatio_03.sti|b249f3f2362a79808029b2f69170afec60d0485521f4ea296cecd596cee7fae0
+canon-eos-1d.TIF|full|Canon/EOS-1D/B53A0011-20171118-ss200-ap2.8-fl50-iso200.TIF|e9856cb62ca32d6cbe83dbb35f16fe10b5d7d0ef92e84bdcb40be70aabe87e6a

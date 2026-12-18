@@ -1,0 +1,39 @@
+---
+source: crates/merle-photo/tests/samples.rs
+expression: snapshot
+---
+file: sinarback-evolution-75.sti
+kind: Raw
+preview: 624x833 Rgb8
+preview_blake3: e504c460228b5e001606bd07cf0d562b65d46b2fe54490773a1f3c34aec772a5
+metadata: MerleMetaData {
+    orientation: Some(
+        3,
+    ),
+    exposure_time: Some(
+        Rational {
+            n: 2520000,
+            d: 1000000,
+        },
+    ),
+    fnumber: None,
+    aperture_value: Some(
+        0.0,
+    ),
+    iso_speed_ratings: Some(
+        100,
+    ),
+    iso_speed: None,
+    exposure_bias: Some(
+        SRational {
+            n: 0,
+            d: 10000,
+        },
+    ),
+    max_aperture_value: Some(
+        0.0,
+    ),
+    focal_length: None,
+    lens_make: None,
+    lens_model: None,
+}
