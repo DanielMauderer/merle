@@ -8,7 +8,7 @@ default:
 
 # Build the whole workspace
 build:
-    cargo build --workspace --all-targets
+    cargo build --locked --workspace --all-targets
 
 # Format all crates
 fmt:
@@ -20,7 +20,7 @@ fmt-check:
 
 # Clippy over every target, warnings are errors (CI gate)
 lint:
-    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 # Run the test suite
 test:

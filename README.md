@@ -36,7 +36,7 @@ is reading AF points from the maker notes.
 ```fish
 winget install DanielMauderer.MerleView               # Windows
 nix run github:DanielMauderer/merle                   # Nix (or add it as a flake input)
-cargo install merle-view                              # anywhere with a Rust toolchain
+cargo install --locked --git https://github.com/DanielMauderer/merle merle-view  # anywhere with a Rust toolchain
 ```
 
 A standalone `merle-view-x86_64-pc-windows-msvc.exe` is attached to every
