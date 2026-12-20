@@ -58,6 +58,10 @@ exceptions = [
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Intra-workspace path deps carry no version since 0.2 (all crates are
+# `publish = false`). This only exempts path deps of private crates; registry
+# wildcards still fail.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"
