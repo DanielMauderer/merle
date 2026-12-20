@@ -26,6 +26,7 @@ crossbeam-channel = "0.5.17"
 bytemuck = { version="1.25.2",features = [ "derive" ]}
 glyphon = {version="0.12"}
 xmp_toolkit = "2.0.0"
+iced = "0.14.0"
 # Test-only
 insta = "1.49.0"
 libtest-mimic = "0.8.2"
