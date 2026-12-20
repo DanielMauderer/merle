@@ -16,6 +16,7 @@ merle-cull.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 iced.workspace = true
+rfd.workspace = true
 
 [lints]
 workspace = true
