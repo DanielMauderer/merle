@@ -8,7 +8,10 @@
 //! The merle culler.
 
 use tracing::info;
-use tracing_subscriber::{EnvFilter, fmt::{format::FmtSpan, time::Uptime}};
+use tracing_subscriber::{
+    EnvFilter,
+    fmt::{format::FmtSpan, time::Uptime},
+};
 
 use crate::application::app::Application;
 
@@ -32,9 +35,7 @@ pub fn main() -> iced::Result {
     init_tracing();
     info!("merle-app: not implemented yet");
 
-    iced::application(Application::new, Application::update, Application::view)
-        .theme(Application::theme)
+    iced::application(Application::default, Application::update, Application::view)
         .title(Application::title)
         .run()
 }
-

@@ -1,45 +1,48 @@
 use iced::{
-    Element, Theme, border,
+    Element, border,
     widget::{center, column, container, row},
 };
 
-use crate::application::{content::Content, filter::Filter, sidebar::Sidebar};
+use crate::application::{
+    content::{Content, ContentMessage},
+    filter::{Filter, FilterMessage},
+    sidebar::{Sidebar, SidebarMessage},
+};
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Application {
     title: &'static str,
     sidebar: Sidebar,
     filter: Filter,
     content: Content,
-    theme: Option<Theme>,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum Message {}
+pub(crate) enum Message {
+    Filter(FilterMessage),
+    Sidebar(SidebarMessage),
+    Content(ContentMessage),
+}
 
 impl Application {
-    pub(crate) fn new() -> Self {
-        Self {
-            title: "test",
-            sidebar: Sidebar::default(),
-            filter: Filter::default(),
-            content: Content::default(),
-            theme: None,
-        }
-    }
-
     pub(crate) fn title(&self) -> String {
         format!("{} - Layout - Iced", self.title)
     }
 
-    pub(crate) fn update(&mut self, message: Message) {}
+    pub(crate) fn update(&mut self, message: Message) {
+        match message {
+            Message::Filter(m) => match m {},
+            Message::Sidebar(m) => match m {},
+            Message::Content(m) => match m {},
+        }
+    }
 
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let filter = self.filter.view();
-        let sidebar = self.sidebar.view();
-        let content = self.content.view();
+        let filter = Element::from(self.filter.view()).map(Message::Filter);
+        let sidebar = Element::from(self.sidebar.view()).map(Message::Sidebar);
+        let content = Element::from(self.content.view()).map(Message::Content);
 
-        center(column![filter, row![sidebar, content]])
+        center(column![filter, row!(sidebar, content)])
             .style(|theme| {
                 let palette = theme.extended_palette();
 
@@ -48,9 +51,5 @@ impl Application {
             })
             .padding(4)
             .into()
-    }
-
-    pub(crate) fn theme(&self) -> Option<Theme> {
-        self.theme.clone()
     }
 }
