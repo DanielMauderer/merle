@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use iced::{
     Element, Task, border,
     widget::{center, column, container, row},
@@ -24,7 +22,6 @@ pub(crate) enum Message {
     Filter(FilterMessage),
     Sidebar(SidebarMessage),
     Content(ContentMessage),
-    Picked(Option<PathBuf>),
 }
 
 impl Application {
@@ -36,19 +33,7 @@ impl Application {
         match message {
             Message::Filter(m) => match m {},
             Message::Sidebar(m) => match m {},
-            Message::Content(m) => match m {
-                ContentMessage::OpenFolder => Task::perform(
-                    async {
-                        rfd::AsyncFileDialog::new().pick_folder().await.map(|h| h.path().to_owned())
-                    },
-                    Message::Picked,
-                ),
-            },
-            Message::Picked(Some(path)) => {
-                self.content.set_dir(path);
-                Task::none()
-            }
-            Message::Picked(None) => Task::none(), // cancelled
+            Message::Content(m) => self.content.update(m).map(Message::Content),
         }
     }
 

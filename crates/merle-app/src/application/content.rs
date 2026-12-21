@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use iced::{
-    Center, Fill,
+    Center, Fill, Task,
     widget::{Container, button, column, container, scrollable},
 };
 
@@ -13,9 +13,26 @@ pub(crate) struct Content {
 #[derive(Debug, Clone)]
 pub(crate) enum ContentMessage {
     OpenFolder,
+    Picked(Option<PathBuf>),
 }
 
 impl Content {
+    pub(crate) fn update(&mut self, message: ContentMessage) -> Task<ContentMessage> {
+        match message {
+            ContentMessage::OpenFolder => Task::perform(
+                async {
+                    rfd::AsyncFileDialog::new().pick_folder().await.map(|h| h.path().to_owned())
+                },
+                ContentMessage::Picked,
+            ),
+            ContentMessage::Picked(Some(path)) => {
+                self.dir = Some(path);
+                Task::none()
+            }
+            ContentMessage::Picked(None) => Task::none(), // cancelled
+        }
+    }
+
     pub(crate) fn view(&self) -> Container<'_, ContentMessage> {
         let ps = if let Some(path) = &self.dir { path.to_str().unwrap_or("") } else { "" };
         container(
@@ -33,9 +50,5 @@ impl Content {
             .height(Fill),
         )
         .padding(10)
-    }
-
-    pub(crate) fn set_dir(&mut self, dir: PathBuf) {
-        self.dir = Some(dir);
     }
 }
