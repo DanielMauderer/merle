@@ -37,5 +37,6 @@ pub fn main() -> iced::Result {
 
     iced::application(Application::default, Application::update, Application::view)
         .title(Application::title)
+        .theme(Application::theme)
         .run()
 }

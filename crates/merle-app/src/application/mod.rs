@@ -1,4 +1,4 @@
 pub(crate) mod app;
-mod filter;
+mod header;
 mod content;
 mod sidebar;
