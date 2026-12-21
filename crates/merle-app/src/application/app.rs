@@ -14,7 +14,6 @@ use crate::application::{
 #[derive(Debug, Default)]
 pub(crate) struct Application {
     title: &'static str,
-    dir: Option<PathBuf>,
     sidebar: Sidebar,
     filter: Filter,
     content: Content,
@@ -35,18 +34,17 @@ impl Application {
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Filter(m) => match m {
-                FilterMessage::OpenFolder => Task::perform(
+            Message::Filter(m) => match m {},
+            Message::Sidebar(m) => match m {},
+            Message::Content(m) => match m {
+                ContentMessage::OpenFolder => Task::perform(
                     async {
                         rfd::AsyncFileDialog::new().pick_folder().await.map(|h| h.path().to_owned())
                     },
                     Message::Picked,
                 ),
             },
-            Message::Sidebar(m) => match m {},
-            Message::Content(m) => match m {},
             Message::Picked(Some(path)) => {
-                self.dir = Some(path.clone());
                 self.content.set_dir(path);
                 Task::none()
             }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use iced::{
     Center, Fill,
-    widget::{Container, column, container, scrollable},
+    widget::{Container, button, column, container, scrollable},
 };
 
 #[derive(Debug, Default)]
@@ -11,18 +11,26 @@ pub(crate) struct Content {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum ContentMessage {}
+pub(crate) enum ContentMessage {
+    OpenFolder,
+}
 
 impl Content {
     pub(crate) fn view(&self) -> Container<'_, ContentMessage> {
-        let ps = if let Some(path) = &self.dir {
-            path.to_str().unwrap_or("")
-        } else {
-            ""
-        };
+        let ps = if let Some(path) = &self.dir { path.to_str().unwrap_or("") } else { "" };
         container(
-            scrollable(column!["Content!", "The end", ps].spacing(40).align_x(Center).width(Fill))
-                .height(Fill),
+            scrollable(
+                column![
+                    "Content!",
+                    button("pick working folder").on_press(ContentMessage::OpenFolder),
+                    "The end",
+                    ps
+                ]
+                .spacing(40)
+                .align_x(Center)
+                .width(Fill),
+            )
+            .height(Fill),
         )
         .padding(10)
     }

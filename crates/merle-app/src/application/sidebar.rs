@@ -1,5 +1,6 @@
 use iced::{
-    Center, widget::{Container, center_y, column, container},
+    Center,
+    widget::{Container, center_y, column, container},
 };
 
 #[derive(Debug, Default)]
