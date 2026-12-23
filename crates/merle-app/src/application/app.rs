@@ -1,10 +1,8 @@
 use iced::{Element, Task, Theme};
 
 use crate::application::{
-    image_overview::{ImageOverview, ImageOverviewMessage},
-    sessionoverview::{
-        SessionOverview, SessionOverviewMessage, content::ContentMessage, header::HeaderMessage,
-    },
+    image_overview::{self, ImageOverview, ImageOverviewMessage},
+    sessionoverview::{self, SessionOverview, SessionOverviewMessage},
 };
 
 #[derive(Debug, Default)]
@@ -32,65 +30,43 @@ pub(crate) enum Message {
     ImageOverview(ImageOverviewMessage),
 }
 
-pub(crate) enum NavigateRequest {
-    Session,
-    Overview,
-}
-
 impl Application {
     pub(crate) fn title(&self) -> String {
         format!("{} - Layout - Iced", self.title)
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
-        match message {
-            Message::SessionOverview(m) => match &m {
-                SessionOverviewMessage::Header(h) => match h {
-                    HeaderMessage::ThemeSelected(theme) => {
-                        self.theme = Some(theme.to_owned());
-                        Task::none()
-                    }
-                },
-                SessionOverviewMessage::Sidebar(_m) => Task::none(),
-                SessionOverviewMessage::Content(c) => {
-                    if let ContentMessage::StartSession = c {
-                        self.navigate(&NavigateRequest::Overview);
-                    }
-
-                    if let AppPage::SessionOverview(current_page) = &mut self.page {
-                        return current_page.update(m).map(Message::SessionOverview);
-                    }
+        match (&mut self.page, message) {
+            (AppPage::SessionOverview(page), Message::SessionOverview(m)) => match page.update(m) {
+                sessionoverview::Action::None => Task::none(),
+                sessionoverview::Action::Run(task) => task.map(Message::SessionOverview),
+                sessionoverview::Action::ChangeTheme(theme) => {
+                    self.theme = Some(theme);
+                    Task::none()
+                }
+                sessionoverview::Action::StartSession(dir) => {
+                    self.page = AppPage::ImageOverview(ImageOverview::new(dir));
                     Task::none()
                 }
             },
-            Message::ImageOverview(m) => match &m {
-                ImageOverviewMessage::Back => {
-                    self.navigate(&NavigateRequest::Session);
+            (AppPage::ImageOverview(page), Message::ImageOverview(m)) => match page.update(m) {
+                image_overview::Action::Back => {
+                    self.page = AppPage::SessionOverview(SessionOverview::default());
                     Task::none()
                 }
             },
+            _ => Task::none(),
         }
     }
 
     pub(crate) fn view(&self) -> Element<'_, Message> {
         match &self.page {
-            AppPage::SessionOverview(p) => Element::from(p.view()).map(Message::SessionOverview),
-            AppPage::ImageOverview(p) => Element::from(p.view()).map(Message::ImageOverview),
+            AppPage::SessionOverview(p) => p.view().map(Message::SessionOverview),
+            AppPage::ImageOverview(p) => p.view().map(Message::ImageOverview),
         }
     }
 
     pub(crate) fn theme(&self) -> Option<Theme> {
         self.theme.clone()
-    }
-
-    pub(crate) fn navigate(&mut self, destination: &NavigateRequest) {
-        match &destination {
-            NavigateRequest::Overview => {
-                self.page = AppPage::ImageOverview(ImageOverview::default());
-            }
-            NavigateRequest::Session => {
-                self.page = AppPage::SessionOverview(SessionOverview::default());
-            }
-        }
     }
 }

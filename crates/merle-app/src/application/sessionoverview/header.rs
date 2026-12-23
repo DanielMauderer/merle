@@ -14,6 +14,15 @@ pub(crate) enum HeaderMessage {
 }
 
 impl Header {
+    pub(crate) fn update(&mut self, message: HeaderMessage) -> Theme {
+        match message {
+            HeaderMessage::ThemeSelected(theme) => {
+                self.theme = Some(theme.clone());
+                theme
+            }
+        }
+    }
+
     pub(crate) fn view(&self) -> Container<'_, HeaderMessage> {
         container(
             row![

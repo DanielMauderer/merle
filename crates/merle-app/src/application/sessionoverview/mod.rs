@@ -1,5 +1,7 @@
+use std::path::PathBuf;
+
 use iced::{
-    Element, Task,
+    Element, Task, Theme,
     widget::{column, row, rule},
 };
 
@@ -27,16 +29,25 @@ pub(crate) struct SessionOverview {
     content: Content,
 }
 
+pub(crate) enum Action {
+    None,
+    Run(Task<SessionOverviewMessage>),
+    StartSession(PathBuf),
+    ChangeTheme(Theme),
+}
+
 impl SessionOverview {
-    pub(crate) fn update(
-        &mut self,
-        message: SessionOverviewMessage,
-    ) -> Task<SessionOverviewMessage> {
+    pub(crate) fn update(&mut self, message: SessionOverviewMessage) -> Action {
         match message {
-            SessionOverviewMessage::Header(_) | SessionOverviewMessage::Sidebar(_) => Task::none(),
-            SessionOverviewMessage::Content(m) => {
-                self.content.update(m).map(SessionOverviewMessage::Content)
-            }
+            SessionOverviewMessage::Header(m) => Action::ChangeTheme(self.filter.update(m)),
+            SessionOverviewMessage::Sidebar(_) => Action::None,
+            SessionOverviewMessage::Content(m) => match self.content.update(m) {
+                content::Action::None => Action::None,
+                content::Action::Run(task) => {
+                    Action::Run(task.map(SessionOverviewMessage::Content))
+                }
+                content::Action::StartSession(dir) => Action::StartSession(dir),
+            },
         }
     }
 
