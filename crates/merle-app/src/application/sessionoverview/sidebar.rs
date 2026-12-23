@@ -1,7 +1,7 @@
 use iced::{
     Center, Element, Fill, Theme,
     widget::{
-        Column, Container, button, center_y, column, container, row, scrollable, space, text,
+        Column, button, column, container, row, scrollable, space, text,
     },
 };
 
@@ -11,7 +11,6 @@ pub(crate) struct Sidebar {}
 #[derive(Debug, Clone)]
 pub(crate) enum SidebarMessage {
     ImportSession,
-    OpenSession,
 }
 
 impl Sidebar {

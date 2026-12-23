@@ -1,28 +1,40 @@
-use iced::{
-    Element, Task, Theme,
-    widget::{column, row, rule},
-};
+use iced::{Element, Task, Theme};
 
 use crate::application::{
-    content::{Content, ContentMessage},
-    header::{Header, HeaderMessage},
-    sidebar::{Sidebar, SidebarMessage},
+    image_overview::{ImageOverview, ImageOverviewMessage},
+    sessionoverview::{
+        SessionOverview, SessionOverviewMessage, content::ContentMessage, header::HeaderMessage,
+    },
 };
 
 #[derive(Debug, Default)]
 pub(crate) struct Application {
     title: &'static str,
-    sidebar: Sidebar,
-    filter: Header,
-    content: Content,
+    page: AppPage,
     theme: Option<Theme>,
+}
+
+#[derive(Debug)]
+pub(crate) enum AppPage {
+    SessionOverview(SessionOverview),
+    ImageOverview(ImageOverview),
+}
+
+impl Default for AppPage {
+    fn default() -> Self {
+        AppPage::SessionOverview(SessionOverview::default())
+    }
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
-    Header(HeaderMessage),
-    Sidebar(SidebarMessage),
-    Content(ContentMessage),
+    SessionOverview(SessionOverviewMessage),
+    ImageOverview(ImageOverviewMessage),
+}
+
+pub(crate) enum NavigateRequest {
+    Session,
+    Overview,
 }
 
 impl Application {
@@ -32,28 +44,53 @@ impl Application {
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Header(m) => match m {
-                HeaderMessage::ThemeSelected(theme) => {
-                    self.theme = Some(theme);
+            Message::SessionOverview(m) => match &m {
+                SessionOverviewMessage::Header(h) => match h {
+                    HeaderMessage::ThemeSelected(theme) => {
+                        self.theme = Some(theme.to_owned());
+                        Task::none()
+                    }
+                },
+                SessionOverviewMessage::Sidebar(_m) => Task::none(),
+                SessionOverviewMessage::Content(c) => {
+                    if let ContentMessage::StartSession = c {
+                        self.navigate(&NavigateRequest::Overview);
+                    }
+
+                    if let AppPage::SessionOverview(current_page) = &mut self.page {
+                        return current_page.update(m).map(Message::SessionOverview);
+                    }
                     Task::none()
                 }
             },
-            Message::Sidebar(m) => match m {
-                _ => Task::none(),
+            Message::ImageOverview(m) => match &m {
+                ImageOverviewMessage::Back => {
+                    self.navigate(&NavigateRequest::Session);
+                    Task::none()
+                }
             },
-            Message::Content(m) => self.content.update(m).map(Message::Content),
         }
     }
 
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let filter = Element::from(self.filter.view()).map(Message::Header);
-        let sidebar = Element::from(self.sidebar.view()).map(Message::Sidebar);
-        let content = Element::from(self.content.view()).map(Message::Content);
-
-        column![filter, rule::horizontal(1), row![sidebar, rule::vertical(1), content]].into()
+        match &self.page {
+            AppPage::SessionOverview(p) => Element::from(p.view()).map(Message::SessionOverview),
+            AppPage::ImageOverview(p) => Element::from(p.view()).map(Message::ImageOverview),
+        }
     }
 
     pub(crate) fn theme(&self) -> Option<Theme> {
         self.theme.clone()
+    }
+
+    pub(crate) fn navigate(&mut self, destination: &NavigateRequest) {
+        match &destination {
+            NavigateRequest::Overview => {
+                self.page = AppPage::ImageOverview(ImageOverview::default());
+            }
+            NavigateRequest::Session => {
+                self.page = AppPage::SessionOverview(SessionOverview::default());
+            }
+        }
     }
 }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use iced::{
     Center, Fill, Task,
-    widget::{Container, button, column, container, scrollable},
+    widget::{Container, button, column, container},
 };
 
 #[derive(Debug, Default)]
@@ -14,6 +14,7 @@ pub(crate) struct Content {
 pub(crate) enum ContentMessage {
     OpenFolder,
     Picked(Option<PathBuf>),
+    StartSession,
 }
 
 impl Content {
@@ -29,25 +30,24 @@ impl Content {
                 self.dir = Some(path);
                 Task::none()
             }
-            ContentMessage::Picked(None) => Task::none(), // cancelled
+            ContentMessage::Picked(None) | ContentMessage::StartSession => Task::none(), // cancelled
         }
     }
 
     pub(crate) fn view(&self) -> Container<'_, ContentMessage> {
         let ps = if let Some(path) = &self.dir { path.to_str().unwrap_or("") } else { "" };
         container(
-            scrollable(
-                column![
-                    "Content!",
-                    button("pick working folder").on_press(ContentMessage::OpenFolder),
-                    "The end",
-                    ps
-                ]
-                .spacing(40)
-                .align_x(Center)
-                .width(Fill),
-            )
-            .height(Fill),
+            column![
+                "Content!",
+                button("pick working folder").on_press(ContentMessage::OpenFolder),
+                "The end",
+                ps,
+                button("Start Culling").on_press(ContentMessage::StartSession),
+                "The end",
+            ]
+            .spacing(40)
+            .align_x(Center)
+            .width(Fill),
         )
         .padding(10)
     }
