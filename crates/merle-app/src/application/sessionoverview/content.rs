@@ -3,19 +3,19 @@ use std::path::PathBuf;
 use iced::{
     Alignment::End,
     Center, Fill, Task,
-    widget::{Container, button, column, container, radio, row, slider, space},
+    widget::{Container, button, column, container, radio, row, slider, space, text},
 };
 
 #[derive(Debug, Default)]
 pub(crate) struct Content {
     origin_dir: Option<PathBuf>,
-    destination_dir: Option<PathBuf>,
     selection: Option<DestinationCoice>,
+    destination_dir: Option<PathBuf>,
     max_burst_offset: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DestinationCoice {
+pub(crate) enum DestinationCoice {
     InPlace,
     CustomPath,
 }
@@ -34,7 +34,13 @@ pub(crate) enum ContentMessage {
 pub(crate) enum Action {
     None,
     Run(Task<ContentMessage>),
-    StartSession(PathBuf),
+    StartSession(NewSessionInfo),
+}
+
+pub(crate) struct NewSessionInfo {
+    pub(crate) origin_dir: PathBuf,
+    pub(crate) destination_dir: PathBuf,
+    pub(crate) max_burst_offset: f32,
 }
 
 impl Content {
@@ -61,10 +67,25 @@ impl Content {
                 Action::None
             }
             ContentMessage::Picked(None) | ContentMessage::PickedDest(None) => Action::None,
-            ContentMessage::StartSession => match &self.origin_dir {
-                Some(dir) => Action::StartSession(dir.clone()),
-                None => Action::None,
-            },
+            ContentMessage::StartSession => {
+                match (&self.origin_dir, &self.selection, &self.destination_dir) {
+                    (Some(or_dir), Some(DestinationCoice::InPlace), _) => {
+                        Action::StartSession(NewSessionInfo {
+                            origin_dir: or_dir.clone(),
+                            destination_dir: or_dir.clone(),
+                            max_burst_offset: self.max_burst_offset,
+                        })
+                    }
+                    (Some(or_dir), Some(DestinationCoice::CustomPath), Some(dest_dir)) => {
+                        Action::StartSession(NewSessionInfo {
+                            origin_dir: or_dir.clone(),
+                            destination_dir: dest_dir.clone(),
+                            max_burst_offset: self.max_burst_offset,
+                        })
+                    }
+                    _ => Action::None,
+                }
+            }
             ContentMessage::RadioSelected(destination_coice) => {
                 self.selection = Some(destination_coice);
                 Action::None
@@ -101,27 +122,42 @@ impl Content {
             ContentMessage::RadioSelected,
         );
 
-        let destination = column![
-            "Destination",
-            in_place,
-            custom_path,
-            row![
-                destination_path,
-                button("pick destination folder").on_press(ContentMessage::OpenDestFolder)
+        let destination = if let Some(DestinationCoice::CustomPath) = self.selection {
+            column![
+                "Destination",
+                in_place,
+                custom_path,
+                row![
+                    destination_path,
+                    button("pick destination folder").on_press(ContentMessage::OpenDestFolder)
+                ]
             ]
-        ];
+        } else {
+            column!["Destination", in_place, custom_path,]
+        };
         let burst = column![
             "Burst options",
-            row![slider(0.0..=2.0, self.max_burst_offset, ContentMessage::ValueChanged).step(0.1f32)]
+            row![
+                text(self.max_burst_offset.to_string()),
+                slider(0.0..=2.0, self.max_burst_offset, ContentMessage::ValueChanged).step(0.1f32)
+            ]
         ];
 
-        let footer = row![
-            space::horizontal(),
-            button("Start Culling")
-                .on_press_maybe(self.origin_dir.as_ref().map(|_| ContentMessage::StartSession))
-        ]
-        .align_y(End)
-        .width(Fill);
+        let footer = if self.origin_dir.is_some()
+            && (self.selection == Some(DestinationCoice::InPlace)
+                || (self.selection == Some(DestinationCoice::CustomPath)
+                    && self.destination_dir.is_some()))
+            && self.max_burst_offset >= 0.0f32
+        {
+            row![
+                space::horizontal(),
+                button("Start Culling").on_press(ContentMessage::StartSession)
+            ]
+            .align_y(End)
+            .width(Fill)
+        } else {
+            row![space::horizontal(), button("Start Culling")].align_y(End).width(Fill)
+        };
         container(
             column![source, destination, burst, space::vertical(), footer]
                 .spacing(40)

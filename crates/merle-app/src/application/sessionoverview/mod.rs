@@ -6,9 +6,7 @@ use iced::{
 };
 
 use crate::application::sessionoverview::{
-    content::{Content, ContentMessage},
-    header::{Header, HeaderMessage},
-    sidebar::{Sidebar, SidebarMessage},
+    content::{Content, ContentMessage, NewSessionInfo}, header::{Header, HeaderMessage}, sidebar::{Sidebar, SidebarMessage},
 };
 
 pub(crate) mod content;
@@ -32,7 +30,7 @@ pub(crate) struct SessionOverview {
 pub(crate) enum Action {
     None,
     Run(Task<SessionOverviewMessage>),
-    StartSession(PathBuf),
+    StartSession(NewSessionInfo),
     ChangeTheme(Theme),
 }
 
