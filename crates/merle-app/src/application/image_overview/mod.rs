@@ -2,55 +2,77 @@ use std::path::PathBuf;
 
 use iced::{
     Element,
-    widget::{button, column, rule, text},
+    widget::{column, row, rule},
 };
 
-use crate::application::sessionoverview::content::NewSessionInfo;
+use crate::application::{
+    image_overview::{
+        details::{Details, DetailsMessage},
+        filter::{Filter, FilterMessage},
+        header::{Header, HeaderMessage},
+        image::{Image, ImageMessage},
+    },
+    session_overview::creation_form::NewSessionInfo,
+};
+
+mod details;
+mod filter;
+mod header;
+mod image;
 
 #[derive(Debug, Clone)]
 pub(crate) enum ImageOverviewMessage {
-    Back,
+    Header(HeaderMessage),
+    Filter(FilterMessage),
+    Details(DetailsMessage),
+    Image(ImageMessage),
 }
 
 pub(crate) enum Action {
-    Back,
+    Navigate,
+    None,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct ImageOverview {
     origin_dir: PathBuf,
     destination_dir: PathBuf,
     max_burst_offset: f32,
+    header: Header,
+    filter: Filter,
+    details: Details,
+    image: Image,
 }
 
 impl ImageOverview {
-    pub(crate) fn new(dir: NewSessionInfo) -> Self {
+    pub(crate) fn new(session_info: NewSessionInfo) -> Self {
         Self {
-            origin_dir: dir.origin_dir,
-            destination_dir: dir.destination_dir,
-            max_burst_offset: dir.max_burst_offset,
+            origin_dir: session_info.origin_dir,
+            destination_dir: session_info.destination_dir,
+            max_burst_offset: session_info.max_burst_offset,
+            ..Default::default()
         }
     }
 
-    #[expect(
-        clippy::unused_self,
-        clippy::needless_pass_by_value,
-        reason = "stub; keeps the same update shape as the other pages"
-    )]
     pub(crate) fn update(&mut self, message: ImageOverviewMessage) -> Action {
         match message {
-            ImageOverviewMessage::Back => Action::Back,
+            ImageOverviewMessage::Header(header_message) => {
+                match self.header.update(header_message) {
+                    header::Action::Navigate => Action::Navigate,
+                }
+            }
+            ImageOverviewMessage::Filter(_)
+            | ImageOverviewMessage::Details(_)
+            | ImageOverviewMessage::Image(_) => Action::None,
         }
     }
 
     pub(crate) fn view(&self) -> Element<'_, ImageOverviewMessage> {
-        column![
-            text(self.origin_dir.display().to_string()),
-            text(self.destination_dir.display().to_string()),
-            text(self.max_burst_offset.to_string()),
-            rule::horizontal(1),
-            button("Back").on_press(ImageOverviewMessage::Back)
-        ]
-        .into()
+        let header = Element::from(self.header.view()).map(ImageOverviewMessage::Header);
+        let filter = Element::from(self.filter.view()).map(ImageOverviewMessage::Filter);
+        let image = Element::from(self.image.view()).map(ImageOverviewMessage::Image);
+        let details = Element::from(self.details.view()).map(ImageOverviewMessage::Details);
+
+        column![header, rule::horizontal(1), row![filter, image, details]].into()
     }
 }

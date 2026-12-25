@@ -1,8 +1,7 @@
 use iced::{Element, Task, Theme};
 
 use crate::application::{
-    image_overview::{self, ImageOverview, ImageOverviewMessage},
-    sessionoverview::{self, SessionOverview, SessionOverviewMessage},
+    image_detail::{self, ImageDetailMessage, ImageDetails}, image_overview::{self, ImageOverview, ImageOverviewMessage}, session_overview::{self, SessionOverview, SessionOverviewMessage},
 };
 
 #[derive(Debug, Default)]
@@ -16,6 +15,7 @@ pub(crate) struct Application {
 pub(crate) enum AppPage {
     SessionOverview(SessionOverview),
     ImageOverview(ImageOverview),
+    ImageDetail(ImageDetails),
 }
 
 impl Default for AppPage {
@@ -28,6 +28,7 @@ impl Default for AppPage {
 pub(crate) enum Message {
     SessionOverview(SessionOverviewMessage),
     ImageOverview(ImageOverviewMessage),
+    ImageDetail(ImageDetailMessage),
 }
 
 impl Application {
@@ -37,32 +38,47 @@ impl Application {
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         match (&mut self.page, message) {
-            (AppPage::SessionOverview(page), Message::SessionOverview(m)) => match page.update(m) {
-                sessionoverview::Action::None => Task::none(),
-                sessionoverview::Action::Run(task) => task.map(Message::SessionOverview),
-                sessionoverview::Action::ChangeTheme(theme) => {
-                    self.theme = Some(theme);
-                    Task::none()
+            (AppPage::SessionOverview(page), Message::SessionOverview(message)) => {
+                match page.update(message) {
+                    session_overview::Action::None => Task::none(),
+                    session_overview::Action::Run(task) => task.map(Message::SessionOverview),
+                    session_overview::Action::ChangeTheme(theme) => {
+                        self.theme = Some(theme);
+                        Task::none()
+                    }
+                    session_overview::Action::StartSession(session_info) => {
+                        self.page = AppPage::ImageOverview(ImageOverview::new(session_info));
+                        Task::none()
+                    }
                 }
-                sessionoverview::Action::StartSession(dir) => {
-                    self.page = AppPage::ImageOverview(ImageOverview::new(dir));
-                    Task::none()
+            }
+            (AppPage::ImageOverview(page), Message::ImageOverview(message)) => {
+                match page.update(message) {
+                    image_overview::Action::Navigate => {
+                        self.page = AppPage::ImageDetail(ImageDetails::default());
+                        Task::none()
+                    }
+                    image_overview::Action::None => Task::none(),
                 }
-            },
-            (AppPage::ImageOverview(page), Message::ImageOverview(m)) => match page.update(m) {
-                image_overview::Action::Back => {
-                    self.page = AppPage::SessionOverview(SessionOverview::default());
-                    Task::none()
+            }
+            (AppPage::ImageDetail(page), Message::ImageDetail(message)) => {
+                match page.update(message) {
+                    image_detail::Action::Navigate => {
+                        self.page = AppPage::SessionOverview(SessionOverview::default());
+                        Task::none()
+                    }
+                    image_detail::Action::None => Task::none(),
                 }
-            },
+            }
             _ => Task::none(),
         }
     }
 
     pub(crate) fn view(&self) -> Element<'_, Message> {
         match &self.page {
-            AppPage::SessionOverview(p) => p.view().map(Message::SessionOverview),
-            AppPage::ImageOverview(p) => p.view().map(Message::ImageOverview),
+            AppPage::SessionOverview(page) => page.view().map(Message::SessionOverview),
+            AppPage::ImageOverview(page) => page.view().map(Message::ImageOverview),
+            AppPage::ImageDetail(page) => page.view().map(Message::ImageDetail),
         }
     }
 

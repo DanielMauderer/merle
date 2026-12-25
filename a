@@ -1,0 +1,61 @@
+use std::path::PathBuf;
+
+use iced::{
+    Element, overlay::Element, widget::{button, column, rule, text},
+};
+
+use crate::application::session_overview::creation_form::NewSessionInfo;
+
+#[derive(Debug, Clone)]
+pub(crate) enum ImageOverviewMessage {
+    Back,
+}
+
+pub(crate) enum Action {
+    Back,
+}
+
+#[derive(Debug)]
+pub(crate) struct ImageOverview {
+    origin_dir: PathBuf,
+    destination_dir: PathBuf,
+    max_burst_offset: f32,
+}
+
+impl ImageOverview {
+    pub(crate) fn new(session_info: NewSessionInfo) -> Self {
+        Self {
+            origin_dir: session_info.origin_dir,
+            destination_dir: session_info.destination_dir,
+            max_burst_offset: session_info.max_burst_offset,
+        }
+    }
+
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "stub; keeps the same update shape as the other pages"
+    )]
+    pub(crate) fn update(&mut self, message: ImageOverviewMessage) -> Action {
+        match message {
+            ImageOverviewMessage::Back => Action::Back,
+        }
+    }
+
+    pub(crate) fn view(&self) -> Element<'_, ImageOverviewMessage> {
+        let header = Element::from(self.header.view()).map(SessionOverviewMessage::Header);
+        let session_history =
+            Element::from(self.session_history.view()).map(SessionOverviewMessage::SessionHistory);
+        let creation_form =
+            Element::from(self.creation_form.view()).map(SessionOverviewMessage::CreationForm);
+        let creation_form =
+            Element::from(self.creation_form.view()).map(SessionOverviewMessage::CreationForm);
+
+        column![
+            header,
+            rule::horizontal(1),
+            row![session_history, rule::vertical(1), creation_form]
+        ]
+        .into()
+    }
+}

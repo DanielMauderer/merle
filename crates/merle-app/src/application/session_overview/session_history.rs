@@ -1,20 +1,18 @@
 use iced::{
     Center, Element, Fill, Theme,
-    widget::{
-        Column, button, column, container, row, scrollable, space, text,
-    },
+    widget::{Column, button, column, container, row, scrollable, space, text},
 };
 
 #[derive(Debug, Default)]
-pub(crate) struct Sidebar {}
+pub(crate) struct SessionHistory {}
 
 #[derive(Debug, Clone)]
-pub(crate) enum SidebarMessage {
+pub(crate) enum SessionHistoryMessage {
     ImportSession,
 }
 
-impl Sidebar {
-    pub(crate) fn view(&self) -> Element<'_, SidebarMessage> {
+impl SessionHistory {
+    pub(crate) fn view(&self) -> Element<'_, SessionHistoryMessage> {
         let header = row![
             "RECENT SESSIONS",
             space::horizontal(),
@@ -29,18 +27,18 @@ impl Sidebar {
                     };
                     button::Style { text_color, ..button::text(theme, status) }
                 })
-                .on_press(SidebarMessage::ImportSession),
+                .on_press(SessionHistoryMessage::ImportSession),
         ];
         container(column![header, self.recent_sessions(),].spacing(10).padding(10).align_x(Center))
             .width(400)
             .height(Fill)
             .style(|theme: &Theme| {
-                container::background(theme.extended_palette().background.weakest.color)
+                container::background(theme.extended_palette().background.weaker.color)
             })
             .into()
     }
-
-    fn recent_sessions(&self) -> Element<'_, SidebarMessage> {
+    #[expect(clippy::unused_self, reason = "stub; keeps the same update shape as the other pages")]
+    fn recent_sessions(&self) -> Element<'_, SessionHistoryMessage> {
         let mut sessions = Column::new();
         for _ in 0..100 {
             sessions = sessions.push(text("asdasd"));
@@ -48,4 +46,3 @@ impl Sidebar {
         scrollable(sessions).width(Fill).into()
     }
 }
-
