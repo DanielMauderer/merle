@@ -4,6 +4,7 @@ use iced::{
     Element,
     widget::{column, row, rule},
 };
+use tracing::info;
 
 use crate::application::{
     image_overview::{
@@ -73,6 +74,12 @@ impl ImageOverview {
         let image = Element::from(self.image.view()).map(ImageOverviewMessage::Image);
         let details = Element::from(self.details.view()).map(ImageOverviewMessage::Details);
 
+        info!(
+            "{} {} {}",
+            self.origin_dir.display(),
+            self.destination_dir.display(),
+            self.max_burst_offset
+        );
         column![header, rule::horizontal(1), row![filter, image, details]].into()
     }
 }
