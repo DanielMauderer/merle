@@ -8,7 +8,6 @@ use crate::application::{
 
 #[derive(Debug, Default)]
 pub(crate) struct Application {
-    title: &'static str,
     page: AppPage,
     theme: Option<Theme>,
 }
@@ -35,7 +34,7 @@ pub(crate) enum Message {
 
 impl Application {
     pub(crate) fn title(&self) -> String {
-        format!("{} - Layout - Iced", self.title)
+        "Merle".to_string()
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {

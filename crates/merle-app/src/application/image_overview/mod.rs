@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use iced::{
     Element,
     widget::{column, row, rule},
@@ -36,9 +34,6 @@ pub(crate) enum Action {
 
 #[derive(Debug, Default)]
 pub(crate) struct ImageOverview {
-    origin_dir: PathBuf,
-    destination_dir: PathBuf,
-    max_burst_offset: f32,
     header: Header,
     filter: Filter,
     details: Details,
@@ -47,12 +42,13 @@ pub(crate) struct ImageOverview {
 
 impl ImageOverview {
     pub(crate) fn new(session_info: NewSessionInfo) -> Self {
-        Self {
-            origin_dir: session_info.origin_dir,
-            destination_dir: session_info.destination_dir,
-            max_burst_offset: session_info.max_burst_offset,
-            ..Default::default()
-        }
+        info!(
+            "{} {} {}",
+            session_info.origin_dir.display(),
+            session_info.destination_dir.display(),
+            session_info.max_burst_offset
+        );
+        Self { ..Default::default() }
     }
 
     pub(crate) fn update(&mut self, message: ImageOverviewMessage) -> Action {
@@ -74,12 +70,6 @@ impl ImageOverview {
         let image = Element::from(self.image.view()).map(ImageOverviewMessage::Image);
         let details = Element::from(self.details.view()).map(ImageOverviewMessage::Details);
 
-        info!(
-            "{} {} {}",
-            self.origin_dir.display(),
-            self.destination_dir.display(),
-            self.max_burst_offset
-        );
         column![header, rule::horizontal(1), row![filter, image, details]].into()
     }
 }

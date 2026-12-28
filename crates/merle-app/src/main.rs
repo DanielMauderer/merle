@@ -33,7 +33,6 @@ fn init_tracing() {
 
 pub fn main() -> iced::Result {
     init_tracing();
-    info!("merle-app: not implemented yet");
 
     iced::application(Application::default, Application::update, Application::view)
         .title(Application::title)
