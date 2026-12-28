@@ -12,10 +12,7 @@ pub(crate) struct Image {}
 pub(crate) enum ImageMessage {}
 
 impl Image {
-    #[expect(
-        clippy::unused_self,
-        reason = "stub; keeps the same update shape as the other pages"
-    )]
+    #[expect(clippy::unused_self, reason = "stub; keeps the same update shape as the other pages")]
     pub(crate) fn view(&self) -> Element<'_, ImageMessage> {
         container(row!["Image"])
             .height(Fill)

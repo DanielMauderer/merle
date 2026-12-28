@@ -1,7 +1,9 @@
 use iced::{Element, Task, Theme};
 
 use crate::application::{
-    image_detail::{self, ImageDetailMessage, ImageDetails}, image_overview::{self, ImageOverview, ImageOverviewMessage}, session_overview::{self, SessionOverview, SessionOverviewMessage},
+    image_detail::{self, ImageDetailMessage, ImageDetails},
+    image_overview::{self, ImageOverview, ImageOverviewMessage},
+    session_overview::{self, SessionOverview, SessionOverviewMessage},
 };
 
 #[derive(Debug, Default)]

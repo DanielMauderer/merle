@@ -13,6 +13,11 @@ ignore = [
   "RUSTSEC-2026-0192",
   # chrono — via rawler
   "RUSTSEC-2026-0543",
+  # zvariant, zbus_names, zvariant_derive — via iced_winit → mundy → zbus 5.
+  # Merged into zbus 6; fixed once mundy/iced move to zbus 6.
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
 ]
 
 [licenses]
@@ -26,6 +31,10 @@ allow = [
   "Apache-2.0 WITH LLVM-exception",
   "BSD-2-Clause",
   "BSD-3-Clause",
+  # clipboard-win, error-code — via iced_winit → window_clipboard
+  "BSL-1.0",
+  # hexf-parse — via wgpu → naga (public-domain dedication)
+  "CC0-1.0",
   "ISC",
   "NCSA",
   "Unicode-3.0",
