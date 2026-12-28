@@ -29,7 +29,7 @@ impl Header {
 
     #[expect(clippy::unused_self, reason = "stub; keeps the same update shape as the other pages")]
     pub(crate) fn view(&self) -> Container<'_, HeaderMessage> {
-        container(row!["Header", button("Start Culling").on_press(HeaderMessage::Navigate)])
+        container(row!["Image detail", button("Start Culling").on_press(HeaderMessage::Navigate)])
             .width(Fill)
     }
 }

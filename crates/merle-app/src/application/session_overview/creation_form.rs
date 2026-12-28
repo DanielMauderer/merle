@@ -6,12 +6,23 @@ use iced::{
     widget::{Container, button, column, container, radio, row, slider, space, text},
 };
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct CreationForm {
     origin_dir: Option<PathBuf>,
     destination_choice: Option<DestinationChoice>,
     destination_dir: Option<PathBuf>,
     max_burst_offset: f32,
+}
+
+impl Default for CreationForm {
+    fn default() -> Self {
+        Self {
+            destination_choice: Some(DestinationChoice::InPlace),
+            origin_dir: Option::default(),
+            destination_dir: Option::default(),
+            max_burst_offset: Default::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
