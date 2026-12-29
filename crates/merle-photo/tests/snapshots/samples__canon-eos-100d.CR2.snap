@@ -5,7 +5,7 @@ expression: snapshot
 file: canon-eos-100d.CR2
 kind: Raw
 preview: 5184x3456 Rgb8
-preview_blake3: c6b50170da6d1acdd9ff93ecfc434b34cc874cf5d69e8217b4da4ab2dba6e9d2
+preview_blake3: 57ff05f1af2035052ac70815d460e91ff312d189a3a7a5d9c4f66d1948c7ac27
 metadata: MerleMetaData {
     orientation: Some(
         1,

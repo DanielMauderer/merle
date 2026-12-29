@@ -5,7 +5,7 @@ use iced::Task;
 /// Every page (and every component inside a page) returns this from `update`,
 /// with its own message type `Msg` and its own `Nav` enum of requests only the
 /// parent can fulfil (switching screens, changing app-wide state). A page with
-/// no such requests uses [`std::convert::Infallible`].
+/// no such requests uses the never type `!`.
 ///
 /// Tasks a page starts in `Run` must not outlive the page: wrap them with
 /// [`Task::abortable`] and keep the [`iced::task::Handle::abort_on_drop`] handle

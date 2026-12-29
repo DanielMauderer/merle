@@ -43,7 +43,7 @@
             # Git dependencies need a fixed-output hash; update it whenever
             # the rawler rev in Cargo.toml changes.
             outputHashes = {
-              "rawler-0.8.0" = "sha256-840iJ64+IY83yYg1GtpTKpLq9oPP6ncd/9Yk/TeNFvU=";
+              "rawler-0.9.0" = "sha256-PcVf+rZxyJqY+pNh+BnH/hyLH8fwXACfQnAcaunpJ4c=";
             };
           };
 

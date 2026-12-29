@@ -152,7 +152,6 @@ fn pixel_to_windows((win_w, win_h): (u32, u32)) -> (f64, f64) {
 }
 
 #[cfg(test)]
-#[expect(clippy::float_cmp, reason = "rotation matrices and untouched fields are exact")]
 mod tests {
     use super::*;
 

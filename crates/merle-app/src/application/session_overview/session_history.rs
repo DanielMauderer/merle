@@ -1,5 +1,3 @@
-use std::convert::Infallible;
-
 use iced::{
     Center, Element, Fill,
     widget::{Column, button, column, container, row, scrollable, space, text},
@@ -15,7 +13,7 @@ pub(crate) enum SessionHistoryMessage {
     ImportSession,
 }
 
-pub(crate) type Action = action::Action<SessionHistoryMessage, Infallible>;
+pub(crate) type Action = action::Action<SessionHistoryMessage, !>;
 
 impl SessionHistory {
     #[expect(

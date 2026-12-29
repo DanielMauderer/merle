@@ -110,7 +110,7 @@ fn parse_field(field: &syn::Field) -> syn::Result<Field<'_>> {
         })?;
     }
     let name = ident.to_string();
-    let name = name.strip_prefix("r#").unwrap_or(&name);
+    let name = name.trim_prefix("r#");
     let key = key.unwrap_or_else(|| LitStr::new(name, ident.span()));
 
     Ok(Field {

@@ -5,7 +5,7 @@ expression: snapshot
 file: clun-lake-no-exif.jpg
 kind: Raster
 preview: 1000x718 Rgb8
-preview_blake3: 405005755e7916516dc9342b38b834065e822f27732b459a9c7b46d263741faa
+preview_blake3: f37816b25bce0ddd986ec0305a8323812da911d057aba5b2b5aa4d31f4c68e37
 metadata: MerleMetaData {
     orientation: None,
     exposure_time: None,

@@ -52,7 +52,7 @@ unused-allowed-license = "allow"
 exceptions = [
   # rawler (RAW decoding, via merle-photo) — the only LGPL dependency we accept.
   # Binaries linking merle-photo inherit LGPL-2.1 relinking obligations.
-  { name = "rawler", allow = ["LGPL-2.1"] },
+  { name = "rawler", allow = ["LGPL-2.1-only"] },
   # option-ext (via rawler → dirs → dirs-sys). MPL-2.0 is file-level copyleft,
   # same as our library crates, so it doesn't spread to code linking it.
   { name = "option-ext", allow = ["MPL-2.0"] },
