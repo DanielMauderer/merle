@@ -47,10 +47,6 @@ impl SessionHistory {
 
     #[expect(clippy::unused_self, reason = "stub; will list the recent sessions it owns")]
     fn recent_sessions(&self) -> Element<'_, SessionHistoryMessage> {
-        let mut sessions = Column::new();
-        for _ in 0..100 {
-            sessions = sessions.push(text("asdasd"));
-        }
-        scrollable(sessions).width(Fill).into()
+        scrollable(Column::new().push(text("No sessions yet"))).width(Fill).into()
     }
 }

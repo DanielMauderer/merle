@@ -95,6 +95,12 @@ impl CreationForm {
                 }
                 Action::None
             }
+            CreationFormMessage::StartSession
+            | CreationFormMessage::DestinationChoiceSelected(_)
+                if self.folder_dialog.is_some() =>
+            {
+                Action::None
+            }
             CreationFormMessage::StartSession => self
                 .session_info()
                 .map_or(Action::None, |info| Action::Navigate(Navigation::StartSession(info))),
@@ -166,8 +172,11 @@ impl CreationForm {
 
         let footer = row![
             space::horizontal(),
-            button("Start Culling")
-                .on_press_maybe(self.session_info().map(|_| CreationFormMessage::StartSession))
+            button("Start Culling").on_press_maybe(
+                self.session_info()
+                    .filter(|_| self.folder_dialog.is_none())
+                    .map(|_| CreationFormMessage::StartSession)
+            )
         ]
         .align_y(End)
         .width(Fill);
@@ -255,5 +264,20 @@ mod tests {
 
         let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Origin, None));
         assert!(matches!(form.update(open), Action::Run(_)));
+    }
+
+    #[test]
+    fn open_dialog_blocks_start_and_destination_choice() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form.update(CreationFormMessage::OpenFolder(FolderTarget::Destination));
+
+        let _ = form
+            .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
+        assert_eq!(form.destination_choice, DestinationChoice::InPlace);
+        assert_eq!(start(&mut form), None);
+
+        let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Destination, None));
+        assert!(start(&mut form).is_some());
     }
 }
