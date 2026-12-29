@@ -1,9 +1,10 @@
 use iced::{
-    Center, Element, Fill,
+    Center, Element, Fill, Subscription,
     widget::{button, column, container, row, rule, space, text},
 };
 
 use crate::application::{
+    action,
     image_overview::{
         filter::{Filter, FilterMessage},
         image::{Image, ImageMessage},
@@ -23,10 +24,12 @@ pub(crate) enum ImageOverviewMessage {
     Image(ImageMessage),
 }
 
-pub(crate) enum Action {
+pub(crate) enum Navigation {
     OpenDetail,
     EndSession,
 }
+
+pub(crate) type Action = action::Action<ImageOverviewMessage, Navigation>;
 
 #[derive(Debug, Default)]
 pub(crate) struct ImageOverview {
@@ -45,11 +48,16 @@ impl ImageOverview {
         message: ImageOverviewMessage,
     ) -> Action {
         match message {
-            ImageOverviewMessage::OpenDetail => Action::OpenDetail,
-            ImageOverviewMessage::EndSession => Action::EndSession,
+            ImageOverviewMessage::OpenDetail => Action::Navigate(Navigation::OpenDetail),
+            ImageOverviewMessage::EndSession => Action::Navigate(Navigation::EndSession),
             ImageOverviewMessage::Filter(message) => match message {},
             ImageOverviewMessage::Image(message) => match message {},
         }
+    }
+
+    #[expect(clippy::unused_self, reason = "stub; will hold the culling key bindings")]
+    pub(crate) fn subscription(&self) -> Subscription<ImageOverviewMessage> {
+        Subscription::none()
     }
 
     pub(crate) fn view<'a>(&'a self, session: &'a Session) -> Element<'a, ImageOverviewMessage> {

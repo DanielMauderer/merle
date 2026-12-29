@@ -1,9 +1,10 @@
 use iced::{
-    Center, Element, Fill,
+    Center, Element, Fill, Subscription,
     widget::{button, column, container, row, rule, space, text},
 };
 
 use crate::application::{
+    action,
     image_detail::image::{Image, ImageMessage},
     session::Session,
     style,
@@ -17,9 +18,11 @@ pub(crate) enum ImageDetailMessage {
     Image(ImageMessage),
 }
 
-pub(crate) enum Action {
+pub(crate) enum Navigation {
     Back,
 }
+
+pub(crate) type Action = action::Action<ImageDetailMessage, Navigation>;
 
 #[derive(Debug, Default)]
 pub(crate) struct ImageDetail {
@@ -30,9 +33,14 @@ impl ImageDetail {
     #[expect(clippy::unused_self, reason = "stub; image will route its messages through here")]
     pub(crate) fn update(&mut self, _session: &mut Session, message: ImageDetailMessage) -> Action {
         match message {
-            ImageDetailMessage::Back => Action::Back,
+            ImageDetailMessage::Back => Action::Navigate(Navigation::Back),
             ImageDetailMessage::Image(message) => match message {},
         }
+    }
+
+    #[expect(clippy::unused_self, reason = "stub; will hold the detail view's key bindings")]
+    pub(crate) fn subscription(&self) -> Subscription<ImageDetailMessage> {
+        Subscription::none()
     }
 
     pub(crate) fn view<'a>(&'a self, session: &'a Session) -> Element<'a, ImageDetailMessage> {

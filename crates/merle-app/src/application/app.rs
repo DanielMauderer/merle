@@ -4,6 +4,7 @@ use iced::{Element, Subscription, Task, Theme};
 use tracing::debug;
 
 use crate::application::{
+    action::Action,
     image_detail::{self, ImageDetail, ImageDetailMessage},
     image_overview::{self, ImageOverview, ImageOverviewMessage},
     session::Session,
@@ -60,13 +61,13 @@ impl Application {
                     return dropped(&message);
                 };
                 match page.update(message) {
-                    session_overview::Action::None => Task::none(),
-                    session_overview::Action::Run(task) => task.map(Message::SessionOverview),
-                    session_overview::Action::ChangeTheme(theme) => {
+                    Action::None => Task::none(),
+                    Action::Run(task) => task.map(Message::SessionOverview),
+                    Action::Navigate(session_overview::Navigation::ChangeTheme(theme)) => {
                         self.theme = Some(theme);
                         Task::none()
                     }
-                    session_overview::Action::StartSession(info) => {
+                    Action::Navigate(session_overview::Navigation::StartSession(info)) => {
                         self.screen = Screen::Culling(Culling {
                             session: Session::new(info),
                             overview: ImageOverview::default(),
@@ -81,11 +82,13 @@ impl Application {
                     return dropped(&message);
                 };
                 match culling.overview.update(&mut culling.session, message) {
-                    image_overview::Action::OpenDetail => {
+                    Action::None => Task::none(),
+                    Action::Run(task) => task.map(Message::ImageOverview),
+                    Action::Navigate(image_overview::Navigation::OpenDetail) => {
                         culling.detail = Some(ImageDetail::default());
                         Task::none()
                     }
-                    image_overview::Action::EndSession => {
+                    Action::Navigate(image_overview::Navigation::EndSession) => {
                         self.screen = Screen::default();
                         Task::none()
                     }
@@ -99,7 +102,9 @@ impl Application {
                     return dropped(&message);
                 };
                 match detail.update(&mut culling.session, message) {
-                    image_detail::Action::Back => {
+                    Action::None => Task::none(),
+                    Action::Run(task) => task.map(Message::ImageDetail),
+                    Action::Navigate(image_detail::Navigation::Back) => {
                         culling.detail = None;
                         Task::none()
                     }
@@ -120,9 +125,16 @@ impl Application {
         }
     }
 
-    #[expect(clippy::unused_self, reason = "no screen subscribes to anything yet")]
+    /// Only the visible page subscribes: while the detail is open, the
+    /// overview's key bindings are off.
     pub(crate) fn subscription(&self) -> Subscription<Message> {
-        Subscription::none()
+        match &self.screen {
+            Screen::SessionOverview(page) => page.subscription().map(Message::SessionOverview),
+            Screen::Culling(Culling { overview, detail, .. }) => match detail {
+                Some(detail) => detail.subscription().map(Message::ImageDetail),
+                None => overview.subscription().map(Message::ImageOverview),
+            },
+        }
     }
 
     pub(crate) fn theme(&self) -> Option<Theme> {

@@ -5,11 +5,11 @@ use std::{
 
 use iced::{
     Alignment::End,
-    Center, Element, Fill, Task,
+    Center, Element, Fill, Task, task,
     widget::{Text, button, column, container, radio, row, slider, space, text},
 };
 
-use crate::application::session::NewSessionInfo;
+use crate::application::{action, session::NewSessionInfo};
 
 const MAX_BURST_OFFSET_SECS: f32 = 2.0;
 
@@ -19,7 +19,7 @@ pub(crate) struct CreationForm {
     destination_choice: DestinationChoice,
     destination_dir: Option<PathBuf>,
     max_burst_offset: Duration,
-    picking_folder: bool,
+    folder_dialog: Option<task::Handle>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -44,11 +44,11 @@ pub(crate) enum CreationFormMessage {
     MaxBurstOffsetChanged(f32),
 }
 
-pub(crate) enum Action {
-    None,
-    Run(Task<CreationFormMessage>),
+pub(crate) enum Navigation {
     StartSession(NewSessionInfo),
 }
+
+pub(crate) type Action = action::Action<CreationFormMessage, Navigation>;
 
 impl CreationForm {
     fn folder_mut(&mut self, target: FolderTarget) -> &mut Option<PathBuf> {
@@ -73,10 +73,9 @@ impl CreationForm {
 
     pub(crate) fn update(&mut self, message: CreationFormMessage) -> Action {
         match message {
-            CreationFormMessage::OpenFolder(_) if self.picking_folder => Action::None,
+            CreationFormMessage::OpenFolder(_) if self.folder_dialog.is_some() => Action::None,
             CreationFormMessage::OpenFolder(target) => {
-                self.picking_folder = true;
-                Action::Run(Task::perform(
+                let (task, handle) = Task::perform(
                     async {
                         rfd::AsyncFileDialog::new()
                             .pick_folder()
@@ -84,18 +83,21 @@ impl CreationForm {
                             .map(|handle| handle.path().to_owned())
                     },
                     move |path| CreationFormMessage::FolderPicked(target, path),
-                ))
+                )
+                .abortable();
+                self.folder_dialog = Some(handle.abort_on_drop());
+                Action::Run(task)
             }
             CreationFormMessage::FolderPicked(target, path) => {
-                self.picking_folder = false;
+                self.folder_dialog = None;
                 if let Some(path) = path {
                     *self.folder_mut(target) = Some(path);
                 }
                 Action::None
             }
-            CreationFormMessage::StartSession => {
-                self.session_info().map_or(Action::None, Action::StartSession)
-            }
+            CreationFormMessage::StartSession => self
+                .session_info()
+                .map_or(Action::None, |info| Action::Navigate(Navigation::StartSession(info))),
             CreationFormMessage::DestinationChoiceSelected(choice) => {
                 self.destination_choice = choice;
                 Action::None
@@ -110,7 +112,7 @@ impl CreationForm {
     pub(crate) fn view(&self) -> Element<'_, CreationFormMessage> {
         let pick_folder = |label, target| {
             button(label).on_press_maybe(
-                (!self.picking_folder).then_some(CreationFormMessage::OpenFolder(target)),
+                self.folder_dialog.is_none().then_some(CreationFormMessage::OpenFolder(target)),
             )
         };
 
@@ -195,7 +197,7 @@ mod tests {
 
     fn start(form: &mut CreationForm) -> Option<NewSessionInfo> {
         match form.update(CreationFormMessage::StartSession) {
-            Action::StartSession(info) => Some(info),
+            Action::Navigate(Navigation::StartSession(info)) => Some(info),
             Action::None | Action::Run(_) => None,
         }
     }

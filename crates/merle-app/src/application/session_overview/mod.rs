@@ -1,9 +1,10 @@
 use iced::{
-    Center, Element, Task, Theme,
+    Center, Element, Subscription, Theme,
     widget::{column, pick_list, row, rule, space},
 };
 
 use crate::application::{
+    action,
     session::NewSessionInfo,
     session_overview::{
         creation_form::{CreationForm, CreationFormMessage},
@@ -21,12 +22,12 @@ pub(crate) enum SessionOverviewMessage {
     CreationForm(CreationFormMessage),
 }
 
-pub(crate) enum Action {
-    None,
-    Run(Task<SessionOverviewMessage>),
+pub(crate) enum Navigation {
     ChangeTheme(Theme),
     StartSession(NewSessionInfo),
 }
+
+pub(crate) type Action = action::Action<SessionOverviewMessage, Navigation>;
 
 #[derive(Debug, Default)]
 pub(crate) struct SessionOverview {
@@ -37,22 +38,35 @@ pub(crate) struct SessionOverview {
 impl SessionOverview {
     pub(crate) fn update(&mut self, message: SessionOverviewMessage) -> Action {
         match message {
-            SessionOverviewMessage::ThemeSelected(theme) => Action::ChangeTheme(theme),
+            SessionOverviewMessage::ThemeSelected(theme) => {
+                Action::Navigate(Navigation::ChangeTheme(theme))
+            }
             SessionOverviewMessage::SessionHistory(message) => {
                 match self.session_history.update(message) {
-                    session_history::Action::None => Action::None,
+                    action::Action::None => Action::None,
+                    action::Action::Run(task) => {
+                        Action::Run(task.map(SessionOverviewMessage::SessionHistory))
+                    }
+                    action::Action::Navigate(never) => match never {},
                 }
             }
             SessionOverviewMessage::CreationForm(message) => {
                 match self.creation_form.update(message) {
-                    creation_form::Action::None => Action::None,
-                    creation_form::Action::Run(task) => {
+                    action::Action::None => Action::None,
+                    action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::CreationForm))
                     }
-                    creation_form::Action::StartSession(info) => Action::StartSession(info),
+                    action::Action::Navigate(creation_form::Navigation::StartSession(info)) => {
+                        Action::Navigate(Navigation::StartSession(info))
+                    }
                 }
             }
         }
+    }
+
+    #[expect(clippy::unused_self, reason = "nothing on this page subscribes to anything yet")]
+    pub(crate) fn subscription(&self) -> Subscription<SessionOverviewMessage> {
+        Subscription::none()
     }
 
     pub(crate) fn view<'a>(

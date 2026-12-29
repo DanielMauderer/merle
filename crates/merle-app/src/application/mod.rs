@@ -1,3 +1,4 @@
+mod action;
 pub(crate) mod app;
 mod image_detail;
 mod image_overview;
