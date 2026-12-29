@@ -5,7 +5,7 @@ expression: snapshot
 file: leica-d-lux-typ-109.RWL
 kind: Raw
 preview: 1920x1280 Rgb8
-preview_blake3: e7db832b23bfa9c6b93b0695b2aa32e4bd0386443f4421e3e1415227eea19d17
+preview_blake3: 0070b61c20391964ca26af13d6719d7db38945d174582da983e2ad32550ce669
 metadata: MerleMetaData {
     orientation: Some(
         1,

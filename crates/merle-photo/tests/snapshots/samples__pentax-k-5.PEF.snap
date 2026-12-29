@@ -5,7 +5,7 @@ expression: snapshot
 file: pentax-k-5.PEF
 kind: Raw
 preview: 640x424 Rgb8
-preview_blake3: 51acae888d0e9527d8b2a1a39fb0fb10edae19530ee1c032fd37aca9f26f2a68
+preview_blake3: 05f0872cb6221cfa7b36f228f362bdb35ba2d394527d028f08e26986ca71efe1
 metadata: MerleMetaData {
     orientation: Some(
         1,

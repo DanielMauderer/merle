@@ -5,7 +5,7 @@ expression: snapshot
 file: nikon-d750.NEF
 kind: Raw
 preview: 6016x4016 Rgb8
-preview_blake3: 917ed7e721010ea2a2653374e330bbffb68513b2acd5a3822aab68ff3790fd2b
+preview_blake3: 920fa23bfaded5c8acbeee4614b23c461e38fcedc3126f7047123897145631c1
 metadata: MerleMetaData {
     orientation: Some(
         1,

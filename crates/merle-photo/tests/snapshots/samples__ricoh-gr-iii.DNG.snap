@@ -5,7 +5,7 @@ expression: snapshot
 file: ricoh-gr-iii.DNG
 kind: Raw
 preview: 6000x4000 Rgb8
-preview_blake3: 581960cd19fdcf1f7a7e306edc034ce66c5745902d5263feefaf6443d7aefeef
+preview_blake3: 4ff23e449fe8ac19b865a8d9b8ee36e96f13d39b90efbb6b1b6924d7aa67bdf2
 metadata: MerleMetaData {
     orientation: Some(
         1,
