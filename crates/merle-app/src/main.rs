@@ -6,10 +6,15 @@
 // any later version. See the LICENSE-GPL file for the full text.
 
 //! The merle culler.
-use tracing::info;
-use tracing_subscriber::EnvFilter;
-use tracing_subscriber::fmt::format::FmtSpan;
-use tracing_subscriber::fmt::time::Uptime;
+
+use tracing_subscriber::{
+    EnvFilter,
+    fmt::{format::FmtSpan, time::Uptime},
+};
+
+use crate::application::app::Application;
+
+mod application;
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
@@ -25,7 +30,12 @@ fn init_tracing() {
         .init();
 }
 
-fn main() {
+fn main() -> iced::Result {
     init_tracing();
-    info!("merle-app: not implemented yet");
+
+    iced::application(Application::default, Application::update, Application::view)
+        .title(Application::title)
+        .theme(Application::theme)
+        .subscription(Application::subscription)
+        .run()
 }
