@@ -1,28 +1,38 @@
-use iced::{Element, Task, Theme};
+use std::fmt::Debug;
+
+use iced::{Element, Subscription, Task, Theme};
+use tracing::debug;
 
 use crate::application::{
-    image_detail::{self, ImageDetailMessage, ImageDetails},
+    image_detail::{self, ImageDetail, ImageDetailMessage},
     image_overview::{self, ImageOverview, ImageOverviewMessage},
+    session::Session,
     session_overview::{self, SessionOverview, SessionOverviewMessage},
 };
 
 #[derive(Debug, Default)]
 pub(crate) struct Application {
-    page: AppPage,
     theme: Option<Theme>,
+    screen: Screen,
 }
 
 #[derive(Debug)]
-pub(crate) enum AppPage {
+enum Screen {
     SessionOverview(SessionOverview),
-    ImageOverview(ImageOverview),
-    ImageDetail(ImageDetails),
+    Culling(Culling),
 }
 
-impl Default for AppPage {
+impl Default for Screen {
     fn default() -> Self {
-        AppPage::SessionOverview(SessionOverview::default())
+        Screen::SessionOverview(SessionOverview::default())
     }
+}
+
+#[derive(Debug)]
+struct Culling {
+    session: Session,
+    overview: ImageOverview,
+    detail: Option<ImageDetail>,
 }
 
 #[derive(Debug, Clone)]
@@ -34,12 +44,21 @@ pub(crate) enum Message {
 
 impl Application {
     pub(crate) fn title(&self) -> String {
-        "Merle".to_string()
+        match &self.screen {
+            Screen::SessionOverview(_) => "Merle".to_owned(),
+            Screen::Culling(culling) => format!(
+                "Merle - {}",
+                culling.session.origin_dir().file_name().unwrap_or_default().display()
+            ),
+        }
     }
 
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
-        match (&mut self.page, message) {
-            (AppPage::SessionOverview(page), Message::SessionOverview(message)) => {
+        match message {
+            Message::SessionOverview(message) => {
+                let Screen::SessionOverview(page) = &mut self.screen else {
+                    return dropped(&message);
+                };
                 match page.update(message) {
                     session_overview::Action::None => Task::none(),
                     session_overview::Action::Run(task) => task.map(Message::SessionOverview),
@@ -47,43 +66,71 @@ impl Application {
                         self.theme = Some(theme);
                         Task::none()
                     }
-                    session_overview::Action::StartSession(session_info) => {
-                        self.page = AppPage::ImageOverview(ImageOverview::new(session_info));
+                    session_overview::Action::StartSession(info) => {
+                        self.screen = Screen::Culling(Culling {
+                            session: Session::new(info),
+                            overview: ImageOverview::default(),
+                            detail: None,
+                        });
                         Task::none()
                     }
                 }
             }
-            (AppPage::ImageOverview(page), Message::ImageOverview(message)) => {
-                match page.update(message) {
-                    image_overview::Action::Navigate => {
-                        self.page = AppPage::ImageDetail(ImageDetails::default());
+            Message::ImageOverview(message) => {
+                let Screen::Culling(culling) = &mut self.screen else {
+                    return dropped(&message);
+                };
+                match culling.overview.update(&mut culling.session, message) {
+                    image_overview::Action::OpenDetail => {
+                        culling.detail = Some(ImageDetail::default());
                         Task::none()
                     }
-                    image_overview::Action::None => Task::none(),
-                }
-            }
-            (AppPage::ImageDetail(page), Message::ImageDetail(message)) => {
-                match page.update(message) {
-                    image_detail::Action::Navigate => {
-                        self.page = AppPage::SessionOverview(SessionOverview::default());
+                    image_overview::Action::EndSession => {
+                        self.screen = Screen::default();
                         Task::none()
                     }
-                    image_detail::Action::None => Task::none(),
                 }
             }
-            _ => Task::none(),
+            Message::ImageDetail(message) => {
+                let Screen::Culling(culling) = &mut self.screen else {
+                    return dropped(&message);
+                };
+                let Some(detail) = &mut culling.detail else {
+                    return dropped(&message);
+                };
+                match detail.update(&mut culling.session, message) {
+                    image_detail::Action::Back => {
+                        culling.detail = None;
+                        Task::none()
+                    }
+                }
+            }
         }
     }
 
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        match &self.page {
-            AppPage::SessionOverview(page) => page.view().map(Message::SessionOverview),
-            AppPage::ImageOverview(page) => page.view().map(Message::ImageOverview),
-            AppPage::ImageDetail(page) => page.view().map(Message::ImageDetail),
+        match &self.screen {
+            Screen::SessionOverview(page) => {
+                page.view(self.theme.as_ref()).map(Message::SessionOverview)
+            }
+            Screen::Culling(Culling { session, overview, detail }) => match detail {
+                Some(detail) => detail.view(session).map(Message::ImageDetail),
+                None => overview.view(session).map(Message::ImageOverview),
+            },
         }
+    }
+
+    #[expect(clippy::unused_self, reason = "no screen subscribes to anything yet")]
+    pub(crate) fn subscription(&self) -> Subscription<Message> {
+        Subscription::none()
     }
 
     pub(crate) fn theme(&self) -> Option<Theme> {
         self.theme.clone()
     }
+}
+
+fn dropped(message: &impl Debug) -> Task<Message> {
+    debug!(?message, "dropped message for an inactive screen");
+    Task::none()
 }

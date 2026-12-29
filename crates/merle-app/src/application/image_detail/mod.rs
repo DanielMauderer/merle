@@ -1,54 +1,71 @@
 use iced::{
-    Element,
-    widget::{column, row, rule},
+    Center, Element, Fill,
+    widget::{button, column, container, row, rule, space, text},
 };
 
-use crate::application::image_detail::{
-    details::{Details, DetailsMessage},
-    header::{Header, HeaderMessage},
-    image::{Image, ImageMessage},
+use crate::application::{
+    image_detail::image::{Image, ImageMessage},
+    session::Session,
+    style,
 };
 
-mod details;
-mod header;
 mod image;
 
 #[derive(Debug, Clone)]
 pub(crate) enum ImageDetailMessage {
-    Header(HeaderMessage),
-    Details(DetailsMessage),
+    Back,
     Image(ImageMessage),
 }
 
 pub(crate) enum Action {
-    Navigate,
-    None,
+    Back,
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct ImageDetails {
-    header: Header,
-    details: Details,
+pub(crate) struct ImageDetail {
     image: Image,
 }
 
-impl ImageDetails {
-    pub(crate) fn update(&mut self, message: ImageDetailMessage) -> Action {
+impl ImageDetail {
+    #[expect(clippy::unused_self, reason = "stub; image will route its messages through here")]
+    pub(crate) fn update(&mut self, _session: &mut Session, message: ImageDetailMessage) -> Action {
         match message {
-            ImageDetailMessage::Header(header_message) => {
-                match self.header.update(header_message) {
-                    header::Action::Navigate => Action::Navigate,
-                }
-            }
-            ImageDetailMessage::Details(_) | ImageDetailMessage::Image(_) => Action::None,
+            ImageDetailMessage::Back => Action::Back,
+            ImageDetailMessage::Image(message) => match message {},
         }
     }
 
-    pub(crate) fn view(&self) -> Element<'_, ImageDetailMessage> {
-        let header = Element::from(self.header.view()).map(ImageDetailMessage::Header);
-        let image = Element::from(self.image.view()).map(ImageDetailMessage::Image);
-        let details = Element::from(self.details.view()).map(ImageDetailMessage::Details);
-
-        column![header, rule::horizontal(1), row![image, details]].into()
+    pub(crate) fn view<'a>(&'a self, session: &'a Session) -> Element<'a, ImageDetailMessage> {
+        column![
+            header(),
+            rule::horizontal(1),
+            row![self.image.view().map(ImageDetailMessage::Image), details(session)]
+        ]
+        .into()
     }
+}
+
+fn header<'a>() -> Element<'a, ImageDetailMessage> {
+    row!["Image detail", space::horizontal(), button("Back").on_press(ImageDetailMessage::Back)]
+        .padding(10)
+        .align_y(Center)
+        .width(Fill)
+        .into()
+}
+
+fn details(session: &Session) -> Element<'_, ImageDetailMessage> {
+    container(
+        column![
+            "Details",
+            text(format!("Source: {}", session.origin_dir().display())),
+            text(format!("Destination: {}", session.destination_dir().display())),
+            text(format!("Max burst offset: {:.1} s", session.max_burst_offset().as_secs_f32())),
+        ]
+        .spacing(10),
+    )
+    .padding(10)
+    .width(300)
+    .height(Fill)
+    .style(style::panel)
+    .into()
 }

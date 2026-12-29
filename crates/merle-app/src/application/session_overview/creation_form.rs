@@ -1,32 +1,30 @@
-use std::path::PathBuf;
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use iced::{
     Alignment::End,
-    Center, Fill, Task,
-    widget::{Container, button, column, container, radio, row, slider, space, text},
+    Center, Element, Fill, Task,
+    widget::{Text, button, column, container, radio, row, slider, space, text},
 };
 
-#[derive(Debug)]
+use crate::application::session::NewSessionInfo;
+
+const MAX_BURST_OFFSET_SECS: f32 = 2.0;
+
+#[derive(Debug, Default)]
 pub(crate) struct CreationForm {
     origin_dir: Option<PathBuf>,
-    destination_choice: Option<DestinationChoice>,
+    destination_choice: DestinationChoice,
     destination_dir: Option<PathBuf>,
-    max_burst_offset: f32,
+    max_burst_offset: Duration,
+    picking_folder: bool,
 }
 
-impl Default for CreationForm {
-    fn default() -> Self {
-        Self {
-            destination_choice: Some(DestinationChoice::InPlace),
-            origin_dir: Option::default(),
-            destination_dir: Option::default(),
-            max_burst_offset: Default::default(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum DestinationChoice {
+    #[default]
     InPlace,
     CustomPath,
 }
@@ -52,12 +50,6 @@ pub(crate) enum Action {
     StartSession(NewSessionInfo),
 }
 
-pub(crate) struct NewSessionInfo {
-    pub(crate) origin_dir: PathBuf,
-    pub(crate) destination_dir: PathBuf,
-    pub(crate) max_burst_offset: f32,
-}
-
 impl CreationForm {
     fn folder_mut(&mut self, target: FolderTarget) -> &mut Option<PathBuf> {
         match target {
@@ -66,125 +58,117 @@ impl CreationForm {
         }
     }
 
+    fn session_info(&self) -> Option<NewSessionInfo> {
+        let origin_dir = self.origin_dir.clone()?;
+        let destination_dir = match self.destination_choice {
+            DestinationChoice::InPlace => origin_dir.clone(),
+            DestinationChoice::CustomPath => self.destination_dir.clone()?,
+        };
+        Some(NewSessionInfo {
+            origin_dir,
+            destination_dir,
+            max_burst_offset: self.max_burst_offset,
+        })
+    }
+
     pub(crate) fn update(&mut self, message: CreationFormMessage) -> Action {
         match message {
-            CreationFormMessage::OpenFolder(target) => Action::Run(Task::perform(
-                async {
-                    rfd::AsyncFileDialog::new()
-                        .pick_folder()
-                        .await
-                        .map(|handle| handle.path().to_owned())
-                },
-                move |path| CreationFormMessage::FolderPicked(target, path),
-            )),
-            CreationFormMessage::FolderPicked(target, Some(path)) => {
-                *self.folder_mut(target) = Some(path);
+            CreationFormMessage::OpenFolder(_) if self.picking_folder => Action::None,
+            CreationFormMessage::OpenFolder(target) => {
+                self.picking_folder = true;
+                Action::Run(Task::perform(
+                    async {
+                        rfd::AsyncFileDialog::new()
+                            .pick_folder()
+                            .await
+                            .map(|handle| handle.path().to_owned())
+                    },
+                    move |path| CreationFormMessage::FolderPicked(target, path),
+                ))
+            }
+            CreationFormMessage::FolderPicked(target, path) => {
+                self.picking_folder = false;
+                if let Some(path) = path {
+                    *self.folder_mut(target) = Some(path);
+                }
                 Action::None
             }
-            CreationFormMessage::FolderPicked(_, None) => Action::None,
             CreationFormMessage::StartSession => {
-                match (&self.origin_dir, &self.destination_choice, &self.destination_dir) {
-                    (Some(origin_dir), Some(DestinationChoice::InPlace), _) => {
-                        Action::StartSession(NewSessionInfo {
-                            origin_dir: origin_dir.clone(),
-                            destination_dir: origin_dir.clone(),
-                            max_burst_offset: self.max_burst_offset,
-                        })
-                    }
-                    (
-                        Some(origin_dir),
-                        Some(DestinationChoice::CustomPath),
-                        Some(destination_dir),
-                    ) => Action::StartSession(NewSessionInfo {
-                        origin_dir: origin_dir.clone(),
-                        destination_dir: destination_dir.clone(),
-                        max_burst_offset: self.max_burst_offset,
-                    }),
-                    _ => Action::None,
-                }
+                self.session_info().map_or(Action::None, Action::StartSession)
             }
             CreationFormMessage::DestinationChoiceSelected(choice) => {
-                self.destination_choice = Some(choice);
+                self.destination_choice = choice;
                 Action::None
             }
-            CreationFormMessage::MaxBurstOffsetChanged(value) => {
-                self.max_burst_offset = value;
+            CreationFormMessage::MaxBurstOffsetChanged(secs) => {
+                self.max_burst_offset = Duration::try_from_secs_f32(secs).unwrap_or_default();
                 Action::None
             }
         }
     }
 
-    pub(crate) fn view(&self) -> Container<'_, CreationFormMessage> {
-        let origin_path =
-            if let Some(path) = &self.origin_dir { path.to_str().unwrap_or("") } else { "" };
-
-        let destination_path =
-            if let Some(path) = &self.destination_dir { path.to_str().unwrap_or("") } else { "" };
+    pub(crate) fn view(&self) -> Element<'_, CreationFormMessage> {
+        let pick_folder = |label, target| {
+            button(label).on_press_maybe(
+                (!self.picking_folder).then_some(CreationFormMessage::OpenFolder(target)),
+            )
+        };
 
         let source = column![
             "Source",
             row![
-                origin_path,
-                button("pick working folder")
-                    .on_press(CreationFormMessage::OpenFolder(FolderTarget::Origin))
+                path_text(self.origin_dir.as_deref()),
+                pick_folder("pick working folder", FolderTarget::Origin)
             ]
         ];
 
         let in_place = radio(
             "In Place",
             DestinationChoice::InPlace,
-            self.destination_choice,
+            Some(self.destination_choice),
             CreationFormMessage::DestinationChoiceSelected,
         );
         let custom_path = radio(
             "Custom path",
             DestinationChoice::CustomPath,
-            self.destination_choice,
+            Some(self.destination_choice),
             CreationFormMessage::DestinationChoiceSelected,
         );
 
-        let destination = if let Some(DestinationChoice::CustomPath) = self.destination_choice {
-            column![
+        let destination = match self.destination_choice {
+            DestinationChoice::CustomPath => column![
                 "Destination",
                 in_place,
                 custom_path,
                 row![
-                    destination_path,
-                    button("pick destination folder")
-                        .on_press(CreationFormMessage::OpenFolder(FolderTarget::Destination))
+                    path_text(self.destination_dir.as_deref()),
+                    pick_folder("pick destination folder", FolderTarget::Destination)
                 ]
-            ]
-        } else {
-            column!["Destination", in_place, custom_path,]
+            ],
+            DestinationChoice::InPlace => column!["Destination", in_place, custom_path],
         };
+
+        let burst_secs = self.max_burst_offset.as_secs_f32();
         let burst = column![
             "Burst options",
             row![
-                text(self.max_burst_offset.to_string()),
+                text(format!("{burst_secs:.1} s")),
                 slider(
-                    0.0..=2.0,
-                    self.max_burst_offset,
+                    0.0..=MAX_BURST_OFFSET_SECS,
+                    burst_secs,
                     CreationFormMessage::MaxBurstOffsetChanged
                 )
                 .step(0.1f32)
             ]
         ];
 
-        let footer = if self.origin_dir.is_some()
-            && (self.destination_choice == Some(DestinationChoice::InPlace)
-                || (self.destination_choice == Some(DestinationChoice::CustomPath)
-                    && self.destination_dir.is_some()))
-            && self.max_burst_offset >= 0.0f32
-        {
-            row![
-                space::horizontal(),
-                button("Start Culling").on_press(CreationFormMessage::StartSession)
-            ]
-            .align_y(End)
-            .width(Fill)
-        } else {
-            row![space::horizontal(), button("Start Culling")].align_y(End).width(Fill)
-        };
+        let footer = row![
+            space::horizontal(),
+            button("Start Culling")
+                .on_press_maybe(self.session_info().map(|_| CreationFormMessage::StartSession))
+        ]
+        .align_y(End)
+        .width(Fill);
 
         container(
             column![source, destination, burst, space::vertical(), footer]
@@ -193,5 +177,81 @@ impl CreationForm {
                 .width(Fill),
         )
         .padding(10)
+        .into()
+    }
+}
+
+fn path_text<'a>(path: Option<&Path>) -> Text<'a> {
+    text(path.map_or_else(String::new, |path| path.display().to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pick(form: &mut CreationForm, target: FolderTarget, path: &str) {
+        let _ = form.update(CreationFormMessage::FolderPicked(target, Some(PathBuf::from(path))));
+    }
+
+    fn start(form: &mut CreationForm) -> Option<NewSessionInfo> {
+        match form.update(CreationFormMessage::StartSession) {
+            Action::StartSession(info) => Some(info),
+            Action::None | Action::Run(_) => None,
+        }
+    }
+
+    #[test]
+    fn needs_an_origin() {
+        assert_eq!(start(&mut CreationForm::default()), None);
+    }
+
+    #[test]
+    fn in_place_uses_origin_as_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form.update(CreationFormMessage::MaxBurstOffsetChanged(0.5));
+
+        assert_eq!(
+            start(&mut form),
+            Some(NewSessionInfo {
+                origin_dir: "/shoot".into(),
+                destination_dir: "/shoot".into(),
+                max_burst_offset: Duration::from_millis(500),
+            })
+        );
+    }
+
+    #[test]
+    fn custom_path_needs_a_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form
+            .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
+        assert_eq!(start(&mut form), None);
+
+        pick(&mut form, FolderTarget::Destination, "/keepers");
+        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/keepers".into()));
+    }
+
+    #[test]
+    fn switching_to_in_place_ignores_the_custom_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        pick(&mut form, FolderTarget::Destination, "/keepers");
+        let _ =
+            form.update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::InPlace));
+        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/shoot".into()));
+    }
+
+    #[test]
+    fn one_folder_dialog_at_a_time() {
+        let mut form = CreationForm::default();
+        let open = CreationFormMessage::OpenFolder(FolderTarget::Origin);
+
+        assert!(matches!(form.update(open.clone()), Action::Run(_)));
+        assert!(matches!(form.update(open.clone()), Action::None));
+
+        let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Origin, None));
+        assert!(matches!(form.update(open), Action::Run(_)));
     }
 }

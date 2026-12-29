@@ -7,7 +7,6 @@
 
 //! The merle culler.
 
-use tracing::info;
 use tracing_subscriber::{
     EnvFilter,
     fmt::{format::FmtSpan, time::Uptime},
@@ -31,11 +30,12 @@ fn init_tracing() {
         .init();
 }
 
-pub fn main() -> iced::Result {
+fn main() -> iced::Result {
     init_tracing();
 
     iced::application(Application::default, Application::update, Application::view)
         .title(Application::title)
         .theme(Application::theme)
+        .subscription(Application::subscription)
         .run()
 }

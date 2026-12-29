@@ -1,7 +1,9 @@
 use iced::{
-    Center, Element, Fill, Theme,
+    Center, Element, Fill,
     widget::{Column, button, column, container, row, scrollable, space, text},
 };
+
+use crate::application::style;
 
 #[derive(Debug, Default)]
 pub(crate) struct SessionHistory {}
@@ -11,33 +13,39 @@ pub(crate) enum SessionHistoryMessage {
     ImportSession,
 }
 
+pub(crate) enum Action {
+    None,
+}
+
 impl SessionHistory {
+    #[expect(
+        clippy::unused_self,
+        clippy::needless_pass_by_value,
+        reason = "stub; importing sessions is not implemented yet"
+    )]
+    pub(crate) fn update(&mut self, message: SessionHistoryMessage) -> Action {
+        match message {
+            SessionHistoryMessage::ImportSession => Action::None,
+        }
+    }
+
     pub(crate) fn view(&self) -> Element<'_, SessionHistoryMessage> {
         let header = row![
             "RECENT SESSIONS",
             space::horizontal(),
             button("import Session")
                 .padding(0)
-                .style(|theme: &Theme, status| {
-                    let primary = theme.extended_palette().primary;
-                    let text_color = match status {
-                        button::Status::Active => primary.base.color,
-                        button::Status::Hovered | button::Status::Pressed => primary.strong.color,
-                        button::Status::Disabled => return button::text(theme, status),
-                    };
-                    button::Style { text_color, ..button::text(theme, status) }
-                })
+                .style(style::link_button)
                 .on_press(SessionHistoryMessage::ImportSession),
         ];
-        container(column![header, self.recent_sessions(),].spacing(10).padding(10).align_x(Center))
+        container(column![header, self.recent_sessions()].spacing(10).padding(10).align_x(Center))
             .width(400)
             .height(Fill)
-            .style(|theme: &Theme| {
-                container::background(theme.extended_palette().background.weaker.color)
-            })
+            .style(style::panel)
             .into()
     }
-    #[expect(clippy::unused_self, reason = "stub; keeps the same update shape as the other pages")]
+
+    #[expect(clippy::unused_self, reason = "stub; will list the recent sessions it owns")]
     fn recent_sessions(&self) -> Element<'_, SessionHistoryMessage> {
         let mut sessions = Column::new();
         for _ in 0..100 {

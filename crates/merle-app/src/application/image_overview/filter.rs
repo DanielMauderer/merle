@@ -1,9 +1,6 @@
-use iced::{
-    Element,
-    Length::Fill,
-    Theme,
-    widget::{container, row},
-};
+use iced::{Element, Length::Fill, widget::container};
+
+use crate::application::style;
 
 #[derive(Debug, Default)]
 pub(crate) struct Filter {}
@@ -12,14 +9,8 @@ pub(crate) struct Filter {}
 pub(crate) enum FilterMessage {}
 
 impl Filter {
-    #[expect(clippy::unused_self, reason = "stub; keeps the same update shape as the other pages")]
+    #[expect(clippy::unused_self, reason = "stub; will own the filter criteria")]
     pub(crate) fn view(&self) -> Element<'_, FilterMessage> {
-        container(row!["filter"])
-            .width(300)
-            .height(Fill)
-            .style(|theme: &Theme| {
-                container::background(theme.extended_palette().background.weaker.color)
-            })
-            .into()
+        container("Filter").padding(10).width(300).height(Fill).style(style::panel).into()
     }
 }

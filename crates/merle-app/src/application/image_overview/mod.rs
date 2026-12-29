@@ -1,75 +1,98 @@
 use iced::{
-    Element,
-    widget::{column, row, rule},
+    Center, Element, Fill,
+    widget::{button, column, container, row, rule, space, text},
 };
-use tracing::info;
 
 use crate::application::{
     image_overview::{
-        details::{Details, DetailsMessage},
         filter::{Filter, FilterMessage},
-        header::{Header, HeaderMessage},
         image::{Image, ImageMessage},
     },
-    session_overview::creation_form::NewSessionInfo,
+    session::Session,
+    style,
 };
 
-mod details;
 mod filter;
-mod header;
 mod image;
 
 #[derive(Debug, Clone)]
 pub(crate) enum ImageOverviewMessage {
-    Header(HeaderMessage),
+    OpenDetail,
+    EndSession,
     Filter(FilterMessage),
-    Details(DetailsMessage),
     Image(ImageMessage),
 }
 
 pub(crate) enum Action {
-    Navigate,
-    None,
+    OpenDetail,
+    EndSession,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct ImageOverview {
-    header: Header,
     filter: Filter,
-    details: Details,
     image: Image,
 }
 
 impl ImageOverview {
-    pub(crate) fn new(session_info: NewSessionInfo) -> Self {
-        info!(
-            "{} {} {}",
-            session_info.origin_dir.display(),
-            session_info.destination_dir.display(),
-            session_info.max_burst_offset
-        );
-        Self { ..Default::default() }
-    }
-
-    pub(crate) fn update(&mut self, message: ImageOverviewMessage) -> Action {
+    #[expect(
+        clippy::unused_self,
+        reason = "stub; filter and image will route their messages through here"
+    )]
+    pub(crate) fn update(
+        &mut self,
+        _session: &mut Session,
+        message: ImageOverviewMessage,
+    ) -> Action {
         match message {
-            ImageOverviewMessage::Header(header_message) => {
-                match self.header.update(header_message) {
-                    header::Action::Navigate => Action::Navigate,
-                }
-            }
-            ImageOverviewMessage::Filter(_)
-            | ImageOverviewMessage::Details(_)
-            | ImageOverviewMessage::Image(_) => Action::None,
+            ImageOverviewMessage::OpenDetail => Action::OpenDetail,
+            ImageOverviewMessage::EndSession => Action::EndSession,
+            ImageOverviewMessage::Filter(message) => match message {},
+            ImageOverviewMessage::Image(message) => match message {},
         }
     }
 
-    pub(crate) fn view(&self) -> Element<'_, ImageOverviewMessage> {
-        let header = Element::from(self.header.view()).map(ImageOverviewMessage::Header);
-        let filter = Element::from(self.filter.view()).map(ImageOverviewMessage::Filter);
-        let image = Element::from(self.image.view()).map(ImageOverviewMessage::Image);
-        let details = Element::from(self.details.view()).map(ImageOverviewMessage::Details);
-
-        column![header, rule::horizontal(1), row![filter, image, details]].into()
+    pub(crate) fn view<'a>(&'a self, session: &'a Session) -> Element<'a, ImageOverviewMessage> {
+        column![
+            header(),
+            rule::horizontal(1),
+            row![
+                self.filter.view().map(ImageOverviewMessage::Filter),
+                self.image.view().map(ImageOverviewMessage::Image),
+                details(session),
+            ]
+        ]
+        .into()
     }
+}
+
+fn header<'a>() -> Element<'a, ImageOverviewMessage> {
+    row![
+        "Images",
+        space::horizontal(),
+        button("End session").on_press(ImageOverviewMessage::EndSession),
+        button("Start Culling").on_press(ImageOverviewMessage::OpenDetail),
+    ]
+    .spacing(10)
+    .padding(10)
+    .align_y(Center)
+    .width(Fill)
+    .into()
+}
+
+fn details(session: &Session) -> Element<'_, ImageOverviewMessage> {
+    container(
+        column![
+            "Details",
+            text(format!("Source: {}", session.origin_dir().display())),
+            text(format!("Destination: {}", session.destination_dir().display())),
+            text(format!("Max burst offset: {:.1} s", session.max_burst_offset().as_secs_f32())),
+        ]
+        .spacing(10),
+    )
+    .padding(10)
+    .width(300)
+    .height(Fill)
+    .style(style::panel)
+    .into()
 }

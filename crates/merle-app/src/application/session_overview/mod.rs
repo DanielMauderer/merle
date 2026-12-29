@@ -1,72 +1,84 @@
 use iced::{
-    Element, Task, Theme,
-    widget::{column, row, rule},
+    Center, Element, Task, Theme,
+    widget::{column, pick_list, row, rule, space},
 };
 
-use crate::application::session_overview::{
-    creation_form::{CreationForm, CreationFormMessage, NewSessionInfo},
-    header::{Header, HeaderMessage},
-    session_history::{SessionHistory, SessionHistoryMessage},
+use crate::application::{
+    session::NewSessionInfo,
+    session_overview::{
+        creation_form::{CreationForm, CreationFormMessage},
+        session_history::{SessionHistory, SessionHistoryMessage},
+    },
 };
 
-pub(crate) mod creation_form;
-pub(crate) mod header;
-pub(crate) mod session_history;
+mod creation_form;
+mod session_history;
 
 #[derive(Debug, Clone)]
 pub(crate) enum SessionOverviewMessage {
-    Header(HeaderMessage),
+    ThemeSelected(Theme),
     SessionHistory(SessionHistoryMessage),
     CreationForm(CreationFormMessage),
-}
-
-#[derive(Debug, Default)]
-pub(crate) struct SessionOverview {
-    session_history: SessionHistory,
-    header: Header,
-    creation_form: CreationForm,
 }
 
 pub(crate) enum Action {
     None,
     Run(Task<SessionOverviewMessage>),
-    StartSession(NewSessionInfo),
     ChangeTheme(Theme),
+    StartSession(NewSessionInfo),
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct SessionOverview {
+    session_history: SessionHistory,
+    creation_form: CreationForm,
 }
 
 impl SessionOverview {
     pub(crate) fn update(&mut self, message: SessionOverviewMessage) -> Action {
         match message {
-            SessionOverviewMessage::Header(message) => {
-                Action::ChangeTheme(self.header.update(message))
+            SessionOverviewMessage::ThemeSelected(theme) => Action::ChangeTheme(theme),
+            SessionOverviewMessage::SessionHistory(message) => {
+                match self.session_history.update(message) {
+                    session_history::Action::None => Action::None,
+                }
             }
-            SessionOverviewMessage::SessionHistory(_) => Action::None,
             SessionOverviewMessage::CreationForm(message) => {
                 match self.creation_form.update(message) {
                     creation_form::Action::None => Action::None,
                     creation_form::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::CreationForm))
                     }
-                    creation_form::Action::StartSession(session_info) => {
-                        Action::StartSession(session_info)
-                    }
+                    creation_form::Action::StartSession(info) => Action::StartSession(info),
                 }
             }
         }
     }
 
-    pub(crate) fn view(&self) -> Element<'_, SessionOverviewMessage> {
-        let header = Element::from(self.header.view()).map(SessionOverviewMessage::Header);
-        let session_history =
-            Element::from(self.session_history.view()).map(SessionOverviewMessage::SessionHistory);
-        let creation_form =
-            Element::from(self.creation_form.view()).map(SessionOverviewMessage::CreationForm);
-
+    pub(crate) fn view<'a>(
+        &'a self,
+        theme: Option<&'a Theme>,
+    ) -> Element<'a, SessionOverviewMessage> {
         column![
-            header,
+            header(theme),
             rule::horizontal(1),
-            row![session_history, rule::vertical(1), creation_form]
+            row![
+                self.session_history.view().map(SessionOverviewMessage::SessionHistory),
+                rule::vertical(1),
+                self.creation_form.view().map(SessionOverviewMessage::CreationForm),
+            ]
         ]
         .into()
     }
+}
+
+fn header(theme: Option<&Theme>) -> Element<'_, SessionOverviewMessage> {
+    row![
+        "Sessions",
+        space::horizontal(),
+        pick_list(Theme::ALL, theme, SessionOverviewMessage::ThemeSelected).placeholder("Theme"),
+    ]
+    .padding(10)
+    .align_y(Center)
+    .into()
 }
