@@ -5,8 +5,8 @@ use std::thread;
 use crossbeam_channel::{Receiver, Sender, never, select, unbounded};
 use tracing::{debug, warn};
 
-use crate::pool::{self, CloseOnDrop, Decoded, JobQueue};
-use crate::{LoaderError, MerleLoader};
+use super::pool::{self, CloseOnDrop, Decoded, JobQueue};
+use crate::{LoaderError, MerleImageLoader};
 
 /// A request for the loader thread.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub struct LoaderHandle {
 }
 
 impl LoaderHandle {
-    pub fn spawn(loader: MerleLoader) -> Result<Self, LoaderError> {
+    pub fn spawn(loader: MerleImageLoader) -> Result<Self, LoaderError> {
         let (tx, cmds) = unbounded();
         let (done_tx, done) = unbounded();
         let queue = Arc::new(JobQueue::default());
@@ -67,7 +67,7 @@ impl LoaderHandle {
 }
 
 fn run(
-    mut loader: MerleLoader,
+    mut loader: MerleImageLoader,
     cmds: &Receiver<Command>,
     mut done: Receiver<Decoded>,
     queue: &JobQueue,
@@ -144,7 +144,7 @@ mod tests {
     fn shown_names(dir: &Path, start: &str, cmds: &[Command]) -> Vec<String> {
         let shown = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&shown);
-        let loader = MerleLoader::new_start_image(2, dir, start.as_ref(), move |r| {
+        let loader = MerleImageLoader::new_start_image(2, dir, start.as_ref(), move |r| {
             sink.lock().expect("poisoned").push(name_of(r));
         })
         .expect("loader");
@@ -183,7 +183,7 @@ mod tests {
     /// Runs the loop inline and returns the prefetch jobs left queued.
     fn queued_after(dir: &Path, cmds: &[Command]) -> Vec<PathBuf> {
         let loader =
-            MerleLoader::new_start_image(2, dir, "0.cr2".as_ref(), |_| {}).expect("loader");
+            MerleImageLoader::new_start_image(2, dir, "0.cr2".as_ref(), |_| {}).expect("loader");
         let (tx, rx) = unbounded();
         for &cmd in cmds {
             tx.send(cmd).expect("send");
@@ -210,7 +210,7 @@ mod tests {
     fn spawned_handle_shows_with_workers_running() {
         let dir = fixture("spawn", 6);
         let (shown_tx, shown_rx) = unbounded();
-        let loader = MerleLoader::new_start_image(2, &dir, "0.cr2".as_ref(), move |r| {
+        let loader = MerleImageLoader::new_start_image(2, &dir, "0.cr2".as_ref(), move |r| {
             let _ = shown_tx.send(name_of(r));
         })
         .expect("loader")
