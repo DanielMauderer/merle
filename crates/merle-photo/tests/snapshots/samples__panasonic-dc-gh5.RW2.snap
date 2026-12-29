@@ -5,7 +5,7 @@ expression: snapshot
 file: panasonic-dc-gh5.RW2
 kind: Raw
 preview: 1920x1440 Rgb8
-preview_blake3: e6c03984dc7668630e925d5470cdb47daf5f793a292a9910eafd0ebce803b990
+preview_blake3: 17a00b579f2445eb5fe4ddb5ec25bdd9a3c2018009eccc6532bd213451d7a604
 metadata: MerleMetaData {
     orientation: Some(
         1,

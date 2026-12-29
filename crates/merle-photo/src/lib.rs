@@ -115,9 +115,16 @@ impl MerleImage {
         let decoder = debug_span!("get_decoder").in_scope(|| loader.get_decoder(&source)).map_err(
             |source| PhotoError::Decode { path: path.to_owned(), source: Box::new(source) },
         )?;
+        // Since rawler 0.9, CR3's `preview_image` is the medium PRVW JPEG and
+        // the full-size one moved to `full_image`; prefer that where a decoder
+        // has it.
         let preview_image = debug_span!("preview_image")
             .in_scope(|| {
-                decoder.preview_image(&source, &rawler::decoders::RawDecodeParams::default())
+                let params = rawler::decoders::RawDecodeParams::default();
+                match decoder.full_image(&source, &params)? {
+                    Some(image) => Ok(Some(image)),
+                    None => decoder.preview_image(&source, &params),
+                }
             })
             .map_err(|source| PhotoError::Preview {
                 path: path.to_owned(),
@@ -252,10 +259,12 @@ mod tests {
 
     /// Extensions rawler decodes but cannot extract a preview from: the file
     /// has none (ari, Panasonic raw), or rawler's decoder does not implement
-    /// `preview_image`.
-    const NO_PREVIEW_EXTENSIONS: [&str; 14] = [
-        "ari", "crw", "dcr", "dcs", "erf", "iiq", "kdc", "mef", "mos", "mrw", "qtk", "raw", "srw",
-        "x3f",
+    /// `preview_image`. gpr (`GoPro`, DNG-based, new in rawler 0.9) and srw
+    /// (preview support new in rawler 0.9) stay here until a CC0 sample
+    /// confirms their previews.
+    const NO_PREVIEW_EXTENSIONS: [&str; 15] = [
+        "ari", "crw", "dcr", "dcs", "erf", "gpr", "iiq", "kdc", "mef", "mos", "mrw", "qtk", "raw",
+        "srw", "x3f",
     ];
 
     /// Every rawler extension is either supported or deliberately left out,

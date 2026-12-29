@@ -5,7 +5,7 @@ expression: snapshot
 file: canon-eos-1200d-exif.jpg
 kind: Raster
 preview: 1280x853 Rgb8
-preview_blake3: a4cdcbaa7775c425c55d1726aabebe8874fc2c50ccd818260c64320b6d85f28c
+preview_blake3: fa290d9cd9cc43c37729274f4f595234d65aa57ef78f58d693b50d481332ad5f
 metadata: MerleMetaData {
     orientation: Some(
         1,

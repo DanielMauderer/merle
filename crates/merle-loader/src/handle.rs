@@ -109,6 +109,7 @@ fn run(
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::mem::DropGuard;
     use std::num::NonZeroUsize;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
@@ -120,25 +121,18 @@ mod tests {
 
     /// A folder of fake (undecodable) RAWs, removed on drop; the shown path
     /// is recovered from the `LoadImage` error the callback receives.
-    struct Fixture(PathBuf);
+    type Fixture = DropGuard<PathBuf, fn(PathBuf)>;
 
-    impl Fixture {
-        fn new(name: &str, count: usize) -> Self {
-            let dir =
-                std::env::temp_dir().join(format!("merle-loader-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).expect("create fixture dir");
-            for i in 0..count {
-                fs::write(dir.join(format!("{i}.cr2")), b"not a raw").expect("write fixture");
-            }
-            Self(dir)
+    fn fixture(name: &str, count: usize) -> Fixture {
+        let dir = std::env::temp_dir().join(format!("merle-loader-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create fixture dir");
+        for i in 0..count {
+            fs::write(dir.join(format!("{i}.cr2")), b"not a raw").expect("write fixture");
         }
-    }
-
-    impl Drop for Fixture {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+        DropGuard::new(dir, |dir| {
+            let _ = fs::remove_dir_all(dir);
+        })
     }
 
     fn name_of(r: Result<Arc<MerleImage>, LoaderError>) -> String {
@@ -167,22 +161,22 @@ mod tests {
 
     #[test]
     fn queued_commands_are_coalesced() {
-        let dir = Fixture::new("coalesce", 5);
-        let names = shown_names(&dir.0, "0.cr2", &[Command::Next, Command::Next, Command::Prev]);
+        let dir = fixture("coalesce", 5);
+        let names = shown_names(&dir, "0.cr2", &[Command::Next, Command::Next, Command::Prev]);
         assert_eq!(names, ["0.cr2", "1.cr2"]);
     }
 
     #[test]
     fn net_zero_shows_nothing_new() {
-        let dir = Fixture::new("zero", 5);
-        let names = shown_names(&dir.0, "2.cr2", &[Command::Next, Command::Prev]);
+        let dir = fixture("zero", 5);
+        let names = shown_names(&dir, "2.cr2", &[Command::Next, Command::Prev]);
         assert_eq!(names, ["2.cr2"]);
     }
 
     #[test]
     fn prev_wraps_to_last() {
-        let dir = Fixture::new("wrap", 5);
-        let names = shown_names(&dir.0, "0.cr2", &[Command::Prev]);
+        let dir = fixture("wrap", 5);
+        let names = shown_names(&dir, "0.cr2", &[Command::Prev]);
         assert_eq!(names, ["0.cr2", "4.cr2"]);
     }
 
@@ -202,18 +196,21 @@ mod tests {
 
     #[test]
     fn prefetch_waits_for_start_prefetch() {
-        let dir = Fixture::new("start-prefetch", 6);
-        assert!(queued_after(&dir.0, &[]).is_empty(), "nothing before StartPrefetch");
-        assert!(queued_after(&dir.0, &[Command::Next]).is_empty(), "navigating does not start it");
-        assert!(!queued_after(&dir.0, &[Command::StartPrefetch]).is_empty());
-        assert!(!queued_after(&dir.0, &[Command::StartPrefetch, Command::Next]).is_empty());
+        let dir = fixture("start-prefetch", 6);
+        assert!(queued_after(&dir, &[]).is_empty(), "nothing before StartPrefetch");
+        assert!(queued_after(&dir, &[Command::Next]).is_empty(), "navigating does not start it");
+        assert!(!queued_after(&dir, &[Command::StartPrefetch]).is_empty(), "StartPrefetch queues");
+        assert!(
+            !queued_after(&dir, &[Command::StartPrefetch, Command::Next]).is_empty(),
+            "navigating keeps prefetching once started"
+        );
     }
 
     #[test]
     fn spawned_handle_shows_with_workers_running() {
-        let dir = Fixture::new("spawn", 6);
+        let dir = fixture("spawn", 6);
         let (shown_tx, shown_rx) = unbounded();
-        let loader = MerleLoader::new_start_image(2, &dir.0, "0.cr2".as_ref(), move |r| {
+        let loader = MerleLoader::new_start_image(2, &dir, "0.cr2".as_ref(), move |r| {
             let _ = shown_tx.send(name_of(r));
         })
         .expect("loader")

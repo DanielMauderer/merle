@@ -5,7 +5,7 @@ expression: snapshot
 file: sony-ilce-7m3.ARW
 kind: Raw
 preview: 1616x1080 Rgb8
-preview_blake3: 0bc385ef10c5ad37aba4350e079bd3cf5c361fbe5e143ee45018bef932ba6f17
+preview_blake3: 66d7534d25a48b4f301b95658b793f57f9a93b56e773e12c203e777bab82dba6
 metadata: MerleMetaData {
     orientation: Some(
         1,

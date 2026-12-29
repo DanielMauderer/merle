@@ -5,7 +5,7 @@ expression: snapshot
 file: canon-eos-r7-craw.CR3
 kind: Raw
 preview: 6960x4640 Rgb8
-preview_blake3: 04704654fee22e9a882145e526178c00fd176add338296f82979875d71bfa8db
+preview_blake3: e8f1ca3302f82e7d49d6d0f774eadf49e570bc8b1e3a4e9fff894db6d9fb3612
 metadata: MerleMetaData {
     orientation: Some(
         1,

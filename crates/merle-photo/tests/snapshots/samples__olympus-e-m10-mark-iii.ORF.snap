@@ -5,7 +5,7 @@ expression: snapshot
 file: olympus-e-m10-mark-iii.ORF
 kind: Raw
 preview: 3200x2400 Rgb8
-preview_blake3: 2b30fe05208608758abc75ae8c5c69b21ffe6777b2207b14de07647b00335ba8
+preview_blake3: 97ec1dbc1d4f97ca064ef5a4d39a51351578f5649a35cb004b335b8afb0d3622
 metadata: MerleMetaData {
     orientation: Some(
         1,

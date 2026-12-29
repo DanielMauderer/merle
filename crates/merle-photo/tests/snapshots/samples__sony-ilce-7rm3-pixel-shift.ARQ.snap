@@ -5,7 +5,7 @@ expression: snapshot
 file: sony-ilce-7rm3-pixel-shift.ARQ
 kind: Raw
 preview: 1616x1080 Rgb8
-preview_blake3: 11211891d62c151f90f25ad4fa9ce9fd6f00cd1c888bf5922c74df23bf887d6e
+preview_blake3: c7cf85272092575b4e0ff54fc09c4d8f41c128d6cc0f3a544a9fb0b3a6f4b787
 metadata: MerleMetaData {
     orientation: Some(
         1,
