@@ -1,4 +1,7 @@
 use std::{
+    error::Error,
+    fmt::Write as _,
+    iter,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -112,7 +115,7 @@ impl CreationForm {
                 let (task, handle) = Task::perform(
                     async {
                         if let Some(info) = info {
-                            return Session::try_new(info);
+                            return Session::create(info).await;
                         }
                         Err(LoaderError::Unknown)
                     },
@@ -127,7 +130,7 @@ impl CreationForm {
                 match Arc::try_unwrap(result) {
                     Ok(Ok(session)) => Action::Navigate(Navigation::StartSession(session)),
                     Ok(Err(err)) => {
-                        Action::ErrorDialog(format!("Error loading the directory: {err}"))
+                        Action::ErrorDialog(error_report("Error loading the directory", &err))
                     }
                     Err(_shared) => {
                         Action::ErrorDialog("Session result was already consumed".to_string())
@@ -226,6 +229,15 @@ fn path_text<'a>(path: Option<&Path>) -> Text<'a> {
     text(path.map_or_else(String::new, |path| path.display().to_string()))
 }
 
+/// `context: err`, then one `caused by:` line per error in its source chain.
+fn error_report(context: &str, err: &dyn Error) -> String {
+    let mut report = format!("{context}: {err}");
+    for cause in iter::successors(err.source(), |&cause| cause.source()) {
+        let _ = write!(report, "\ncaused by: {cause}");
+    }
+    report
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,5 +320,19 @@ mod tests {
 
         let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Destination, None));
         assert!(prepare_starts_task(&mut form));
+    }
+
+    #[test]
+    fn error_report_lists_each_cause() {
+        let err = LoaderError::Copy {
+            from: "a".into(),
+            to: "b".into(),
+            source: std::io::Error::other("disk full"),
+        };
+
+        assert_eq!(
+            error_report("Error loading the directory", &err),
+            "Error loading the directory: cannot copy a to b\ncaused by: disk full"
+        );
     }
 }

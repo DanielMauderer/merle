@@ -98,7 +98,7 @@ fn details(session: &Session) -> Element<'_, ImageOverviewMessage> {
     container(
         column![
             "Details",
-            text(format!("Source: {}", session.working_dir().display())),
+            text(format!("Working dir: {}", session.working_dir().display())),
             text(format!("Max burst offset: {:.1} s", session.max_burst_offset().as_secs_f32())),
         ]
         .spacing(10),
