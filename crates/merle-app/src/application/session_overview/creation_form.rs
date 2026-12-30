@@ -6,14 +6,19 @@ use std::{
 
 use iced::{
     Alignment::End,
-    Center, Element, Fill, Task, task,
-    widget::{Text, button, column, container, radio, row, slider, space, text},
+    Center, Color, Element, Fill, Task, task,
+    widget::{
+        Text, button, center, column, container, opaque, radio, row, slider, space, stack, text,
+    },
 };
 use merle_loader::LoaderError;
 
-use crate::application::{
-    action,
-    session::{NewSessionInfo, Session},
+use crate::{
+    application::{
+        action,
+        session::{NewSessionInfo, Session},
+    },
+    widget::Spinner,
 };
 
 const MAX_BURST_OFFSET_SECS: f32 = 2.0;
@@ -25,6 +30,8 @@ pub(crate) struct CreationForm {
     destination_dir: Option<PathBuf>,
     max_burst_offset: Duration,
     folder_dialog: Option<task::Handle>,
+    /// A session is being prepared (images copied); shows the loading popover.
+    preparing: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -120,10 +127,12 @@ impl CreationForm {
                 )
                 .abortable();
                 self.folder_dialog = Some(handle.abort_on_drop());
+                self.preparing = true;
                 Action::Run(task)
             }
             CreationFormMessage::StartSession(result) => {
                 self.folder_dialog = None;
+                self.preparing = false;
                 match Arc::try_unwrap(result) {
                     Ok(Ok(session)) => Action::Navigate(Navigation::StartSession(session)),
                     Ok(Err(err)) => {
@@ -211,15 +220,34 @@ impl CreationForm {
         .align_y(End)
         .width(Fill);
 
-        container(
+        let form = container(
             column![source, destination, burst, space::vertical(), footer]
                 .spacing(40)
                 .align_x(Center)
                 .width(Fill),
         )
-        .padding(10)
-        .into()
+        .padding(10);
+
+        if self.preparing { loading_overlay(form.into()) } else { form.into() }
     }
+}
+
+/// Dims `base`, blocks input to it, and shows a spinner in a centered box,
+/// styled like the error dialog. Not dismissable: it goes away when the
+/// session result arrives.
+fn loading_overlay(base: Element<'_, CreationFormMessage>) -> Element<'_, CreationFormMessage> {
+    let dialog = container(
+        column![Spinner::new(48.0), text("Preparing session…")].spacing(16).align_x(Center),
+    )
+    .padding(20)
+    .style(container::rounded_box);
+
+    let backdrop = center(dialog).style(|_theme| container::Style {
+        background: Some(Color { a: 0.6, ..Color::BLACK }.into()),
+        ..container::Style::default()
+    });
+
+    stack![base, opaque(backdrop)].into()
 }
 
 fn path_text<'a>(path: Option<&Path>) -> Text<'a> {

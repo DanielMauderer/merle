@@ -52,7 +52,7 @@ impl Application {
             Screen::SessionOverview(_) => "Merle".to_owned(),
             Screen::Culling(culling) => format!(
                 "Merle - {}",
-                culling.session.origin_dir().file_name().unwrap_or_default().display()
+                culling.session.working_dir().file_name().unwrap_or_default().display()
             ),
         }
     }

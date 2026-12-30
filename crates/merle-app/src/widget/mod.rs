@@ -6,6 +6,10 @@ use iced::widget::container::draw_background;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
 use image::DynamicImage;
 
+mod spinner;
+
+pub(crate) use spinner::Spinner;
+
 #[derive(Debug, Default)]
 pub struct ImageThumpnail<Message> {
     size: f32,
