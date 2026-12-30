@@ -82,6 +82,12 @@ where
         shell.request_redraw();
     }
 
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "DOTS is 8 and turns.fract() is in [0, 1)"
+    )]
     fn draw(
         &self,
         tree: &widget::Tree,
