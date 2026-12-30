@@ -5,6 +5,10 @@ use iced::mouse;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
 use image::DynamicImage;
 
+mod spinner;
+
+pub(crate) use spinner::Spinner;
+
 #[derive(Debug)]
 pub(crate) struct ImageThumbnail<Message> {
     size: f32,
