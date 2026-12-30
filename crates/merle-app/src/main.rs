@@ -12,11 +12,10 @@ use tracing_subscriber::{
     fmt::{format::FmtSpan, time::Uptime},
 };
 
-use crate::widget::ImageThumpnail;
 use crate::application::app::Application;
 
-mod widget;
 mod application;
+mod widget;
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
