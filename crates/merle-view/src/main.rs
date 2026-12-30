@@ -6,7 +6,7 @@
 // any later version. See the LICENSE-GPL file for the full text.
 
 //! Minimal image viewer.
-use merle_loader::{LoaderHandle, MerleLoader};
+use merle_loader::{LoaderHandle, MerleImageLoader};
 use std::env;
 use std::ffi::OsStr;
 use std::iter;
@@ -84,7 +84,7 @@ fn start_app() -> Result<(), Error> {
     let proxy = event_loop.create_proxy();
     let loader_proxy = proxy.clone();
 
-    let loader = MerleLoader::new_start_image(6, &dir, &name, move |image| {
+    let loader = MerleImageLoader::new_start_image(6, &dir, &name, move |image| {
         let _ = loader_proxy.send_event(AppEvent::Loaded(image));
     })?;
 
