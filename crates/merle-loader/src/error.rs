@@ -13,6 +13,7 @@ pub enum LoaderError {
     Unsupported { path: PathBuf },
     LoadImage { path: PathBuf, source: Box<PhotoError> },
     DecodePanic { path: PathBuf },
+    Unknown,
     Spawn(io::Error),
 }
 
@@ -30,6 +31,7 @@ impl fmt::Display for LoaderError {
             // The panic message itself already went to the panic hook.
             Self::DecodePanic { path } => write!(f, "decoder crashed on {}", path.display()),
             Self::Spawn(_) => f.write_str("cannot start loader thread"),
+            Self::Unknown => f.write_str("Unknown"),
         }
     }
 }
@@ -38,9 +40,10 @@ impl Error for LoaderError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ReadDir { source, .. } | Self::Spawn(source) => Some(source),
-            Self::NotInDirectory { .. } | Self::Unsupported { .. } | Self::DecodePanic { .. } => {
-                None
-            }
+            Self::NotInDirectory { .. }
+            | Self::Unsupported { .. }
+            | Self::DecodePanic { .. }
+            | Self::Unknown => None,
             Self::LoadImage { source, .. } => Some(source.as_ref()),
         }
     }

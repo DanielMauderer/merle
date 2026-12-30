@@ -51,7 +51,7 @@ impl ImageOverview {
             ImageOverviewMessage::OpenDetail => Action::Navigate(Navigation::OpenDetail),
             ImageOverviewMessage::EndSession => Action::Navigate(Navigation::EndSession),
             ImageOverviewMessage::Filter(message) => match message {},
-            ImageOverviewMessage::Image(message) => match message {},
+            ImageOverviewMessage::Image(_message) => Action::None,
         }
     }
 
@@ -66,13 +66,7 @@ impl ImageOverview {
             rule::horizontal(1),
             row![
                 self.filter.view().map(ImageOverviewMessage::Filter),
-                self.image
-                    .view(
-                        merle_loader::MerleDirectoryLoader::new(session.origin_dir())
-                            .entities()
-                            .unwrap()
-                    )
-                    .map(ImageOverviewMessage::Image),
+                self.image.view(session.images()).map(ImageOverviewMessage::Image),
                 details(session),
             ]
         ]

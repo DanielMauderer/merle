@@ -6,6 +6,7 @@ use merle_photo::PhotoKind;
 
 use crate::LoaderError;
 
+#[derive(Debug)]
 pub struct DirectoryEntity {
     pub name: OsString,
 }
@@ -34,10 +35,9 @@ impl MerleDirectoryLoader {
                     .to_os_string(),
             })
             .collect();
-        fn fun_name(e: &DirectoryEntity) -> OsString {
+        files.sort_by_key(|e: &DirectoryEntity| {
             e.name.to_owned()
-        }
-        files.sort_by_key(fun_name);
+        });
         Ok(files)
     }
 }

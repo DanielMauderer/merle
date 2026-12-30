@@ -5,7 +5,7 @@ use iced::{
 
 use crate::application::{
     action,
-    session::NewSessionInfo,
+    session::{NewSessionInfo, Session},
     session_overview::{
         creation_form::{CreationForm, CreationFormMessage},
         session_history::{SessionHistory, SessionHistoryMessage},
@@ -24,7 +24,7 @@ pub(crate) enum SessionOverviewMessage {
 
 pub(crate) enum Navigation {
     ChangeTheme(Theme),
-    StartSession(NewSessionInfo),
+    StartSession(Session),
 }
 
 pub(crate) type Action = action::Action<SessionOverviewMessage, Navigation>;
@@ -44,6 +44,7 @@ impl SessionOverview {
             SessionOverviewMessage::SessionHistory(message) => {
                 match self.session_history.update(message) {
                     action::Action::None => Action::None,
+                    action::Action::ErrorDialog(error) => Action::ErrorDialog(error),
                     action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::SessionHistory))
                     }
@@ -53,11 +54,12 @@ impl SessionOverview {
             SessionOverviewMessage::CreationForm(message) => {
                 match self.creation_form.update(message) {
                     action::Action::None => Action::None,
+                    action::Action::ErrorDialog(error) => Action::ErrorDialog(error),
                     action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::CreationForm))
                     }
-                    action::Action::Navigate(creation_form::Navigation::StartSession(info)) => {
-                        Action::Navigate(Navigation::StartSession(info))
+                    action::Action::Navigate(creation_form::Navigation::StartSession(session)) => {
+                        Action::Navigate(Navigation::StartSession(session))
                     }
                 }
             }
