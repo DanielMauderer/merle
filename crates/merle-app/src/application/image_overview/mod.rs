@@ -51,7 +51,7 @@ impl ImageOverview {
             ImageOverviewMessage::OpenDetail => Action::Navigate(Navigation::OpenDetail),
             ImageOverviewMessage::EndSession => Action::Navigate(Navigation::EndSession),
             ImageOverviewMessage::Filter(message) => match message {},
-            ImageOverviewMessage::Image(_message) => Action::None,
+            ImageOverviewMessage::Image(message) => match message {},
         }
     }
 

@@ -5,8 +5,8 @@ use iced::mouse;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
 use image::DynamicImage;
 
-#[derive(Debug, Default)]
-pub struct ImageThumpnail<Message> {
+#[derive(Debug)]
+pub(crate) struct ImageThumbnail<Message> {
     size: f32,
     #[expect(dead_code, reason = "not drawn yet; the stub paints a placeholder")]
     image: Option<DynamicImage>,
@@ -15,21 +15,19 @@ pub struct ImageThumpnail<Message> {
     on_press: Option<Message>,
 }
 
-impl<Message> ImageThumpnail<Message>
-where
-    Message: Default,
-{
-    pub fn new(size: f32, name: String) -> Self {
-        Self { size, name, ..Default::default() }
+impl<Message> ImageThumbnail<Message> {
+    pub(crate) fn new(size: f32, name: String) -> Self {
+        Self { size, image: None, name, on_press: None }
     }
 
-    pub fn on_press(mut self, message: Message) -> Self {
+    #[expect(dead_code, reason = "no caller yet; thumbnails are not clickable")]
+    pub(crate) fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
     }
 }
 
-impl<Message, Renderer> Widget<Message, Theme, Renderer> for ImageThumpnail<Message>
+impl<Message, Renderer> Widget<Message, Theme, Renderer> for ImageThumbnail<Message>
 where
     Message: Clone,
     Renderer: renderer::Renderer,
@@ -112,12 +110,12 @@ where
 }
 
 // So the widget can be used directly in `column![]` or `row![]`:
-impl<'a, Message, Renderer> From<ImageThumpnail<Message>> for Element<'a, Message, Theme, Renderer>
+impl<'a, Message, Renderer> From<ImageThumbnail<Message>> for Element<'a, Message, Theme, Renderer>
 where
     Message: Clone + 'a,
     Renderer: renderer::Renderer + 'a,
 {
-    fn from(circle: ImageThumpnail<Message>) -> Self {
+    fn from(circle: ImageThumbnail<Message>) -> Self {
         Self::new(circle)
     }
 }
