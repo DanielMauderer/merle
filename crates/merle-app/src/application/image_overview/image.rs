@@ -1,26 +1,29 @@
 use iced::{
     Element,
     Length::Fill,
-    widget::{Column, container, text},
+    widget::{Grid, container, scrollable},
 };
 
-use crate::application::style;
+use crate::{application::style, widget::ImageThumpnail};
 
 #[derive(Debug, Default)]
 pub(crate) struct Image {}
 
-#[derive(Debug, Clone)]
-pub(crate) enum ImageMessage {}
+#[derive(Debug, Clone, Default)]
+pub(crate) enum ImageMessage {
+    #[default]
+    None,
+}
 
 impl Image {
     #[expect(clippy::unused_self, reason = "stub; will own the thumbnail grid state")]
-    pub(crate) fn view(
+    pub(crate) fn view<'a>(
         &self,
-        images: &[merle_loader::DirectoryEntity],
+        images: impl Iterator<Item = &'a merle_loader::DirectoryEntity>,
     ) -> Element<'_, ImageMessage> {
-        let el: Vec<Element<'_, ImageMessage>> =
-            images.iter().map(|e| text(e.name.to_string_lossy().into_owned()).into()).collect();
-        let c = Column::from_vec(el);
-        container(c).padding(10).width(Fill).height(Fill).style(style::canvas).into()
+        let el = images
+            .map(|e| ImageThumpnail::new(150.0, e.name.to_string_lossy().into_owned()).into());
+        let c = Grid::from_iter(el).columns(5).spacing(15);
+        container(scrollable(c)).padding(10).width(Fill).height(Fill).style(style::canvas).into()
     }
 }
