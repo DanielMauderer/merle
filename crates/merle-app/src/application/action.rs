@@ -15,6 +15,5 @@ pub(crate) enum Action<Msg, Nav> {
     None,
     Run(Task<Msg>),
     Navigate(Nav),
-    #[expect(dead_code, reason = "first emitted by the async session creation")]
     ErrorDialog(String),
 }

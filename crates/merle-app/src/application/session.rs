@@ -16,6 +16,7 @@ pub(crate) struct NewSessionInfo {
 pub(crate) struct Session {
     working_dir: PathBuf,
     max_burst_offset: Duration,
+    #[expect(dead_code, reason = "first shown by the thumbnail grid")]
     images: Vec<DirectoryEntity>,
 }
 
@@ -39,6 +40,7 @@ impl Session {
         self.max_burst_offset
     }
 
+    #[expect(dead_code, reason = "first shown by the thumbnail grid")]
     pub(crate) fn images(&self) -> impl Iterator<Item = &DirectoryEntity> {
         self.images.iter()
     }
@@ -89,7 +91,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("merle-app-session-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&dir).expect("create scratch dir");
         dir
     }
 
@@ -101,24 +103,24 @@ mod tests {
     fn copies_missing_and_skips_existing() {
         let origin = scratch("copy-origin");
         let dest = scratch("copy-dest");
-        fs::write(origin.join("a.cr2"), b"a").unwrap();
-        fs::write(origin.join("b.cr2"), b"b").unwrap();
-        fs::write(dest.join("b.cr2"), b"keep").unwrap();
+        fs::write(origin.join("a.cr2"), b"a").expect("write fixture");
+        fs::write(origin.join("b.cr2"), b"b").expect("write fixture");
+        fs::write(dest.join("b.cr2"), b"keep").expect("write fixture");
 
-        copy_images(&origin, &dest, &[entity("a.cr2"), entity("b.cr2")]).unwrap();
+        copy_images(&origin, &dest, &[entity("a.cr2"), entity("b.cr2")]).expect("copy images");
 
-        assert_eq!(fs::read(dest.join("a.cr2")).unwrap(), b"a");
-        assert_eq!(fs::read(dest.join("b.cr2")).unwrap(), b"keep");
+        assert_eq!(fs::read(dest.join("a.cr2")).expect("read copied file"), b"a");
+        assert_eq!(fs::read(dest.join("b.cr2")).expect("read copied file"), b"keep");
     }
 
     #[test]
     fn in_place_leaves_source_intact() {
         let dir = scratch("in-place");
-        fs::write(dir.join("a.cr2"), b"raw").unwrap();
+        fs::write(dir.join("a.cr2"), b"raw").expect("write fixture");
 
-        copy_images(&dir, &dir.join("."), &[entity("a.cr2")]).unwrap();
+        copy_images(&dir, &dir.join("."), &[entity("a.cr2")]).expect("copy images");
 
-        assert_eq!(fs::read(dir.join("a.cr2")).unwrap(), b"raw");
+        assert_eq!(fs::read(dir.join("a.cr2")).expect("read copied file"), b"raw");
     }
 
     #[test]
@@ -126,7 +128,7 @@ mod tests {
         let origin = scratch("missing-origin");
         let dest = origin.join("does-not-exist");
 
-        let err = copy_images(&origin, &dest, &[]).unwrap_err();
+        let err = copy_images(&origin, &dest, &[]).expect_err("destination is missing");
 
         assert!(matches!(err, LoaderError::MissingDirectory { path } if path == dest));
     }
