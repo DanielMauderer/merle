@@ -1,5 +1,6 @@
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
@@ -8,8 +9,12 @@ use iced::{
     Center, Element, Fill, Task, task,
     widget::{Text, button, column, container, radio, row, slider, space, text},
 };
+use merle_loader::LoaderError;
 
-use crate::application::{action, session::NewSessionInfo};
+use crate::application::{
+    action,
+    session::{NewSessionInfo, Session},
+};
 
 const MAX_BURST_OFFSET_SECS: f32 = 2.0;
 
@@ -39,13 +44,14 @@ pub(crate) enum FolderTarget {
 pub(crate) enum CreationFormMessage {
     OpenFolder(FolderTarget),
     FolderPicked(FolderTarget, Option<PathBuf>),
-    StartSession,
+    PrepareSession,
+    StartSession(Arc<Result<Session, LoaderError>>),
     DestinationChoiceSelected(DestinationChoice),
     MaxBurstOffsetChanged(f32),
 }
 
 pub(crate) enum Navigation {
-    StartSession(NewSessionInfo),
+    StartSession(Session),
 }
 
 pub(crate) type Action = action::Action<CreationFormMessage, Navigation>;
@@ -95,15 +101,39 @@ impl CreationForm {
                 }
                 Action::None
             }
-            CreationFormMessage::StartSession
+            CreationFormMessage::PrepareSession
             | CreationFormMessage::DestinationChoiceSelected(_)
                 if self.folder_dialog.is_some() =>
             {
                 Action::None
             }
-            CreationFormMessage::StartSession => self
-                .session_info()
-                .map_or(Action::None, |info| Action::Navigate(Navigation::StartSession(info))),
+            CreationFormMessage::PrepareSession => {
+                let info = self.session_info();
+                let (task, handle) = Task::perform(
+                    async {
+                        if let Some(info) = info {
+                            return Session::try_new(info);
+                        }
+                        Err(LoaderError::Unknown)
+                    },
+                    |session| CreationFormMessage::StartSession(Arc::new(session)),
+                )
+                .abortable();
+                self.folder_dialog = Some(handle.abort_on_drop());
+                Action::Run(task)
+            }
+            CreationFormMessage::StartSession(result) => {
+                self.folder_dialog = None;
+                match Arc::try_unwrap(result) {
+                    Ok(Ok(session)) => Action::Navigate(Navigation::StartSession(session)),
+                    Ok(Err(err)) => {
+                        Action::ErrorDialog(format!("Error loading the directory: {err}"))
+                    }
+                    Err(_shared) => {
+                        Action::ErrorDialog("Session result was already consumed".to_string())
+                    }
+                }
+            }
             CreationFormMessage::DestinationChoiceSelected(choice) => {
                 self.destination_choice = choice;
                 Action::None
@@ -175,7 +205,7 @@ impl CreationForm {
             button("Start Culling").on_press_maybe(
                 self.session_info()
                     .filter(|_| self.folder_dialog.is_none())
-                    .map(|_| CreationFormMessage::StartSession)
+                    .map(|_| CreationFormMessage::PrepareSession)
             )
         ]
         .align_y(End)
@@ -204,16 +234,15 @@ mod tests {
         let _ = form.update(CreationFormMessage::FolderPicked(target, Some(PathBuf::from(path))));
     }
 
-    fn start(form: &mut CreationForm) -> Option<NewSessionInfo> {
-        match form.update(CreationFormMessage::StartSession) {
-            Action::Navigate(Navigation::StartSession(info)) => Some(info),
-            Action::None | Action::Run(_) | Action::ErrorDialog(_) => None,
-        }
+    /// Whether `PrepareSession` kicks off the (async, filesystem-touching)
+    /// session task. The session itself can't be observed in a unit test.
+    fn prepare_starts_task(form: &mut CreationForm) -> bool {
+        matches!(form.update(CreationFormMessage::PrepareSession), Action::Run(_))
     }
 
     #[test]
     fn needs_an_origin() {
-        assert_eq!(start(&mut CreationForm::default()), None);
+        assert_eq!(CreationForm::default().session_info(), None);
     }
 
     #[test]
@@ -223,7 +252,7 @@ mod tests {
         let _ = form.update(CreationFormMessage::MaxBurstOffsetChanged(0.5));
 
         assert_eq!(
-            start(&mut form),
+            form.session_info(),
             Some(NewSessionInfo {
                 origin_dir: "/shoot".into(),
                 destination_dir: "/shoot".into(),
@@ -238,10 +267,10 @@ mod tests {
         pick(&mut form, FolderTarget::Origin, "/shoot");
         let _ = form
             .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
-        assert_eq!(start(&mut form), None);
+        assert_eq!(form.session_info(), None);
 
         pick(&mut form, FolderTarget::Destination, "/keepers");
-        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/keepers".into()));
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/keepers".into()));
     }
 
     #[test]
@@ -251,7 +280,7 @@ mod tests {
         pick(&mut form, FolderTarget::Destination, "/keepers");
         let _ =
             form.update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::InPlace));
-        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/shoot".into()));
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/shoot".into()));
     }
 
     #[test]
@@ -275,9 +304,9 @@ mod tests {
         let _ = form
             .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
         assert_eq!(form.destination_choice, DestinationChoice::InPlace);
-        assert_eq!(start(&mut form), None);
+        assert!(!prepare_starts_task(&mut form));
 
         let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Destination, None));
-        assert!(start(&mut form).is_some());
+        assert!(prepare_starts_task(&mut form));
     }
 }

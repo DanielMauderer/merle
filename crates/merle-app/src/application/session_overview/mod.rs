@@ -5,7 +5,7 @@ use iced::{
 
 use crate::application::{
     action,
-    session::NewSessionInfo,
+    session::{NewSessionInfo, Session},
     session_overview::{
         creation_form::{CreationForm, CreationFormMessage},
         session_history::{SessionHistory, SessionHistoryMessage},
@@ -24,7 +24,7 @@ pub(crate) enum SessionOverviewMessage {
 
 pub(crate) enum Navigation {
     ChangeTheme(Theme),
-    StartSession(NewSessionInfo),
+    StartSession(Session),
 }
 
 pub(crate) type Action = action::Action<SessionOverviewMessage, Navigation>;
@@ -58,8 +58,8 @@ impl SessionOverview {
                     action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::CreationForm))
                     }
-                    action::Action::Navigate(creation_form::Navigation::StartSession(info)) => {
-                        Action::Navigate(Navigation::StartSession(info))
+                    action::Action::Navigate(creation_form::Navigation::StartSession(session)) => {
+                        Action::Navigate(Navigation::StartSession(session))
                     }
                 }
             }
