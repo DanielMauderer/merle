@@ -16,7 +16,7 @@ impl Image {
     #[expect(clippy::unused_self, reason = "stub; will own the thumbnail grid state")]
     pub(crate) fn view(
         &self,
-        images: Vec<merle_loader::DirectoryEntity>,
+        images: &[merle_loader::DirectoryEntity],
     ) -> Element<'_, ImageMessage> {
         let el: Vec<Element<'_, ImageMessage>> =
             images.iter().map(|e| text(e.name.to_string_lossy().into_owned()).into()).collect();

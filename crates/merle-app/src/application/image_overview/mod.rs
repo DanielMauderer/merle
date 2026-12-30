@@ -68,9 +68,9 @@ impl ImageOverview {
                 self.filter.view().map(ImageOverviewMessage::Filter),
                 self.image
                     .view(
-                        merle_loader::MerleDirectoryLoader::new(session.origin_dir())
+                        &merle_loader::MerleDirectoryLoader::new(session.origin_dir())
                             .entities()
-                            .unwrap()
+                            .unwrap_or_default()
                     )
                     .map(ImageOverviewMessage::Image),
                 details(session),
