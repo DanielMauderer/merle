@@ -3,9 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use merle_photo::PhotoKind;
-
 use crate::LoaderError;
+use crate::listing::photo_paths;
 
 #[derive(Debug)]
 pub struct DirectoryEntity {
@@ -24,18 +23,12 @@ impl MerleDirectoryLoader {
     }
 
     pub fn entities(&self) -> Result<Vec<DirectoryEntity>, LoaderError> {
-        let read_dir = std::fs::read_dir(&self.path)
-            .map_err(|source| LoaderError::ReadDir { path: self.path.clone(), source })?;
-        let mut files = read_dir
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.is_file() && PhotoKind::from_path(p).is_some())
+        photo_paths(&self.path)?
+            .into_iter()
             .map(|p| {
                 let name = p.file_name().ok_or(LoaderError::Unsupported { path: p.clone() })?;
                 Ok(DirectoryEntity { name: name.to_os_string() })
             })
-            .collect::<Result<Vec<_>, LoaderError>>()?;
-        files.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(files)
+            .collect()
     }
 }

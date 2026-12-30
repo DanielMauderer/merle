@@ -7,6 +7,7 @@
 mod directory_loader;
 mod error;
 mod image_loader;
+mod listing;
 
 pub use crate::directory_loader::{DirectoryEntity, MerleDirectoryLoader};
 pub use crate::error::LoaderError;
