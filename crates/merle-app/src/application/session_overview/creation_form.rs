@@ -115,7 +115,7 @@ impl CreationForm {
                 Action::None
             }
             CreationFormMessage::PrepareSession => {
-                let info =  self.session_info();
+                let info = self.session_info();
                 let (task, handle) = Task::perform(
                     async {
                         if let Some(info) = info {
@@ -262,10 +262,79 @@ mod tests {
         let _ = form.update(CreationFormMessage::FolderPicked(target, Some(PathBuf::from(path))));
     }
 
-    fn start(form: &mut CreationForm) -> Option<Session> {
-        match form.update(CreationFormMessage::PrepareSession) {
-            Action::Navigate(Navigation::StartSession(session)) => Some(session),
-            Action::None | Action::Run(_) | Action::ErrorDialog(_) => None,
-        }
+    /// Whether `PrepareSession` kicks off the (async, filesystem-touching)
+    /// session task. The session itself can't be observed in a unit test.
+    fn prepare_starts_task(form: &mut CreationForm) -> bool {
+        matches!(form.update(CreationFormMessage::PrepareSession), Action::Run(_))
+    }
+
+    #[test]
+    fn needs_an_origin() {
+        assert_eq!(CreationForm::default().session_info(), None);
+    }
+
+    #[test]
+    fn in_place_uses_origin_as_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form.update(CreationFormMessage::MaxBurstOffsetChanged(0.5));
+
+        assert_eq!(
+            form.session_info(),
+            Some(NewSessionInfo {
+                origin_dir: "/shoot".into(),
+                destination_dir: "/shoot".into(),
+                max_burst_offset: Duration::from_millis(500),
+            })
+        );
+    }
+
+    #[test]
+    fn custom_path_needs_a_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form
+            .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
+        assert_eq!(form.session_info(), None);
+
+        pick(&mut form, FolderTarget::Destination, "/keepers");
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/keepers".into()));
+    }
+
+    #[test]
+    fn switching_to_in_place_ignores_the_custom_destination() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        pick(&mut form, FolderTarget::Destination, "/keepers");
+        let _ =
+            form.update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::InPlace));
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/shoot".into()));
+    }
+
+    #[test]
+    fn one_folder_dialog_at_a_time() {
+        let mut form = CreationForm::default();
+        let open = CreationFormMessage::OpenFolder(FolderTarget::Origin);
+
+        assert!(matches!(form.update(open.clone()), Action::Run(_)));
+        assert!(matches!(form.update(open.clone()), Action::None));
+
+        let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Origin, None));
+        assert!(matches!(form.update(open), Action::Run(_)));
+    }
+
+    #[test]
+    fn open_dialog_blocks_start_and_destination_choice() {
+        let mut form = CreationForm::default();
+        pick(&mut form, FolderTarget::Origin, "/shoot");
+        let _ = form.update(CreationFormMessage::OpenFolder(FolderTarget::Destination));
+
+        let _ = form
+            .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
+        assert_eq!(form.destination_choice, DestinationChoice::InPlace);
+        assert!(!prepare_starts_task(&mut form));
+
+        let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Destination, None));
+        assert!(prepare_starts_task(&mut form));
     }
 }
