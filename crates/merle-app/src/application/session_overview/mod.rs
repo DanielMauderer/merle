@@ -44,6 +44,7 @@ impl SessionOverview {
             SessionOverviewMessage::SessionHistory(message) => {
                 match self.session_history.update(message) {
                     action::Action::None => Action::None,
+                    action::Action::ErrorDialog(error) => Action::ErrorDialog(error),
                     action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::SessionHistory))
                     }
@@ -53,6 +54,7 @@ impl SessionOverview {
             SessionOverviewMessage::CreationForm(message) => {
                 match self.creation_form.update(message) {
                     action::Action::None => Action::None,
+                    action::Action::ErrorDialog(error) => Action::ErrorDialog(error),
                     action::Action::Run(task) => {
                         Action::Run(task.map(SessionOverviewMessage::CreationForm))
                     }

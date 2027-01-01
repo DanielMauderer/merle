@@ -207,7 +207,7 @@ mod tests {
     fn start(form: &mut CreationForm) -> Option<NewSessionInfo> {
         match form.update(CreationFormMessage::StartSession) {
             Action::Navigate(Navigation::StartSession(info)) => Some(info),
-            Action::None | Action::Run(_) => None,
+            Action::None | Action::Run(_) | Action::ErrorDialog(_) => None,
         }
     }
 
