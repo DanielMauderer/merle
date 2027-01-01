@@ -14,8 +14,12 @@ use crate::{
 
 static RAW_LOADER: OnceLock<rawler::RawLoader> = OnceLock::new();
 
-pub(crate) fn raw_loader() -> &'static rawler::RawLoader {
+fn raw_loader() -> &'static rawler::RawLoader {
     RAW_LOADER.get_or_init(|| debug_span!("raw_loader_init").in_scope(rawler::RawLoader::new))
+}
+
+pub fn warm_up() {
+    raw_loader();
 }
 
 pub struct PhotoFile {

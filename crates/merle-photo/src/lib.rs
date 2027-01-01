@@ -16,14 +16,10 @@ mod metadata;
 mod preview;
 
 pub use crate::error::PhotoError;
-pub use crate::file::PhotoFile;
+pub use crate::file::{PhotoFile, warm_up};
 pub use crate::kind::PhotoKind;
 pub use crate::metadata::{MerleMetaData, MetaField, MetaValue, Rational, SRational};
 pub use crate::preview::Preview;
-
-pub fn warm_up() {
-    file::raw_loader();
-}
 
 #[derive(Debug, Clone, Default)]
 pub struct PhotoInfo {
