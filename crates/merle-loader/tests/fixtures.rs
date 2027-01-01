@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use merle_loader::{Command, LoaderHandle, MerleLoader};
+use merle_loader::{Command, LoaderHandle, MerleImageLoader};
 
 /// `(file name, width, height)` of a shown image.
 type Shown = (String, u32, u32);
@@ -22,7 +22,7 @@ const NO_EXIF: (&str, u32, u32) = ("clun-lake-no-exif.jpg", 1000, 718);
 fn walks_the_fixture_folder_and_wraps_around() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/fixtures/jpeg");
     let (tx, rx) = mpsc::channel();
-    let loader = MerleLoader::new_start_image(1, &dir, EXIF.0.as_ref(), move |result| {
+    let loader = MerleImageLoader::new_start_image(1, &dir, EXIF.0.as_ref(), move |result| {
         let shown = result.map(|image| {
             let name = image.path.file_name().expect("file name").to_string_lossy().into_owned();
             let (width, height) = image.dimensions();

@@ -4,12 +4,11 @@
 
 //! A folder of photos: ordered listing, prev/next navigation and background
 //! preloading of neighbours. Decoding a single file lives in `merle-photo`.
-mod cache;
+mod directory_loader;
 mod error;
-mod handle;
-mod loader;
-mod pool;
+mod image_loader;
+mod listing;
 
+pub use crate::directory_loader::{DirectoryEntity, MerleDirectoryLoader};
 pub use crate::error::LoaderError;
-pub use crate::handle::{Command, LoaderHandle};
-pub use crate::loader::MerleLoader;
+pub use crate::image_loader::{Command, LoaderHandle, MerleImageLoader};
