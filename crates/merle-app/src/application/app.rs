@@ -14,14 +14,13 @@ use crate::application::{
     session_overview::{self, SessionOverview, SessionOverviewMessage},
 };
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Application {
     theme: Option<Theme>,
     screen: Screen,
     error: Option<String>,
 }
 
-#[derive(Debug)]
 enum Screen {
     SessionOverview(SessionOverview),
     Culling(Culling),
@@ -33,7 +32,6 @@ impl Default for Screen {
     }
 }
 
-#[derive(Debug)]
 struct Culling {
     session: Session,
     overview: ImageOverview,
@@ -54,7 +52,7 @@ impl Application {
             Screen::SessionOverview(_) => "Merle".to_owned(),
             Screen::Culling(culling) => format!(
                 "Merle - {}",
-                culling.session.origin_dir().file_name().unwrap_or_default().display()
+                culling.session.working_dir().file_name().unwrap_or_default().display()
             ),
         }
     }
@@ -76,9 +74,9 @@ impl Application {
                         self.theme = Some(theme);
                         Task::none()
                     }
-                    Action::Navigate(session_overview::Navigation::StartSession(info)) => {
+                    Action::Navigate(session_overview::Navigation::StartSession(session)) => {
                         self.screen = Screen::Culling(Culling {
-                            session: Session::new(info),
+                            session,
                             overview: ImageOverview::default(),
                             detail: None,
                         });

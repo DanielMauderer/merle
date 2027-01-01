@@ -68,7 +68,7 @@ impl ImageOverview {
                 self.filter.view().map(ImageOverviewMessage::Filter),
                 self.image
                     .view(
-                        &merle_loader::MerleDirectoryLoader::new(session.origin_dir())
+                        &merle_loader::MerleDirectoryLoader::new(session.working_dir())
                             .entities()
                             .unwrap_or_default()
                     )
@@ -98,8 +98,7 @@ fn details(session: &Session) -> Element<'_, ImageOverviewMessage> {
     container(
         column![
             "Details",
-            text(format!("Source: {}", session.origin_dir().display())),
-            text(format!("Destination: {}", session.destination_dir().display())),
+            text(format!("Working dir: {}", session.working_dir().display())),
             text(format!("Max burst offset: {:.1} s", session.max_burst_offset().as_secs_f32())),
         ]
         .spacing(10),
