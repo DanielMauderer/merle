@@ -196,7 +196,7 @@ impl App {
 
     fn rate(&self, change: RatingChange) {
         if let Some(image) = &self.current {
-            self.sidecars.change(&image.path, change);
+            self.sidecars.change(&image.info.path, change);
         }
     }
 
@@ -216,9 +216,9 @@ impl App {
             self.pending = Some(image);
             return;
         };
-        self.sidecars.load(&image.path);
+        self.sidecars.load(&image.info.path);
         self.save_status = SaveStatus::Ok;
-        let sidecar = self.sidecars.data(&image.path);
+        let sidecar = self.sidecars.data(&image.info.path);
         state.set_image(&image, sidecar.as_ref(), self.save_status);
         self.current = Some(image);
         self.first_image_uploaded();
@@ -229,7 +229,7 @@ impl App {
             warn!(error = err as &dyn std::error::Error, "sidecar not saved");
         }
         let Some(current) = &self.current else { return };
-        if current.path != update.path {
+        if current.info.path != update.path {
             return;
         }
         self.save_status = match update.outcome {

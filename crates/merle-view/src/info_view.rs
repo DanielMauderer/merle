@@ -158,7 +158,7 @@ fn format_item(
 ) -> Option<(&'static str, String)> {
     match item {
         InfoItem::FileName => {
-            image.path.file_name().map(|name| ("file", name.to_string_lossy().into_owned()))
+            image.info.path.file_name().map(|name| ("file", name.to_string_lossy().into_owned()))
         }
         InfoItem::Rating => {
             let mut text = format_rating(sidecar?.rating);
@@ -167,7 +167,7 @@ fn format_item(
             }
             Some(("rating", text))
         }
-        InfoItem::Meta(field) => image.metadata.get(field).map(format_value),
+        InfoItem::Meta(field) => image.info.metadata.get(field).map(format_value),
     }
 }
 
@@ -234,7 +234,7 @@ fn gcd(mut a: u32, mut b: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use merle_photo::MerleMetaData;
+    use merle_photo::{MerleMetaData, PhotoInfo};
 
     #[test]
     fn rating_formats() {
@@ -267,10 +267,13 @@ mod tests {
     #[test]
     fn string_follows_item_order_and_skips_missing() {
         let image = MerleImage {
-            path: "/shoot/IMG_0001.CR3".into(),
-            metadata: MerleMetaData {
-                iso_speed: Some(400),
-                fnumber: Some(2.8),
+            info: PhotoInfo {
+                path: "/shoot/IMG_0001.CR3".into(),
+                metadata: MerleMetaData {
+                    iso_speed: Some(400),
+                    fnumber: Some(2.8),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
             ..Default::default()
@@ -291,7 +294,10 @@ mod tests {
 
     #[test]
     fn file_name_shown_without_metadata() {
-        let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
+        let image = MerleImage {
+            info: PhotoInfo { path: "/shoot/a.NEF".into(), ..Default::default() },
+            ..Default::default()
+        };
         let sidecar = SidecarData::default();
         assert_eq!(
             info_string(&image, Some(&sidecar), SaveStatus::Ok, ITEMS),
@@ -301,7 +307,10 @@ mod tests {
 
     #[test]
     fn rating_hidden_until_loaded_and_flags_conflict() {
-        let image = MerleImage { path: "/shoot/a.NEF".into(), ..Default::default() };
+        let image = MerleImage {
+            info: PhotoInfo { path: "/shoot/a.NEF".into(), ..Default::default() },
+            ..Default::default()
+        };
         let items = &[InfoItem::Rating];
         assert_eq!(info_string(&image, None, SaveStatus::Ok, items), "");
         let sidecar = SidecarData { rating: Rating::Four };
