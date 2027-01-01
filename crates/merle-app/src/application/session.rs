@@ -25,7 +25,6 @@ pub(crate) struct NewSessionInfo {
 pub(crate) struct Session {
     working_dir: PathBuf,
     max_burst_offset: Duration,
-    #[expect(dead_code, reason = "first shown by the thumbnail grid")]
     images: Vec<DirectoryEntity>,
 }
 
@@ -70,7 +69,6 @@ impl Session {
         self.max_burst_offset
     }
 
-    #[expect(dead_code, reason = "first shown by the thumbnail grid")]
     pub(crate) fn images(&self) -> impl Iterator<Item = &DirectoryEntity> {
         self.images.iter()
     }

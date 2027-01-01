@@ -15,6 +15,7 @@ use tracing_subscriber::{
 use crate::application::app::Application;
 
 mod application;
+mod widget;
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
