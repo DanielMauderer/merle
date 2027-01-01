@@ -177,8 +177,8 @@ impl ImageView {
     #[instrument(skip_all)]
     pub fn set_image(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, image: &MerleImage) {
         let max = device.limits().max_texture_dimension_2d;
-        let (img_w, img_h) = image.dimensions();
-        let rgba = debug_span!("rgba8").in_scope(|| image.rgba8(max, NonZeroUsize::MIN));
+        let (img_w, img_h) = image.preview.dimensions();
+        let rgba = debug_span!("rgba8").in_scope(|| image.preview.rgba8(max, NonZeroUsize::MIN));
         let (width, height) = rgba.dimensions();
         if (width, height) != (img_w, img_h) {
             debug!(img_w, img_h, max, width, height, "downscaled to fit texture limit");

@@ -8,7 +8,9 @@ use std::path::Path;
 use std::sync::OnceLock;
 use tracing::{debug_span, instrument};
 
-use crate::{MerleMetaData, PhotoError, PhotoInfo, PhotoKind, Preview, Rational, SRational};
+use crate::{
+    MerleImage, MerleMetaData, PhotoError, PhotoInfo, PhotoKind, Preview, Rational, SRational,
+};
 
 static RAW_LOADER: OnceLock<rawler::RawLoader> = OnceLock::new();
 
@@ -17,11 +19,11 @@ pub(crate) fn raw_loader() -> &'static rawler::RawLoader {
 }
 
 pub struct PhotoFile {
-    pub(crate) info: PhotoInfo,
-    pub(crate) source: Source,
+    info: PhotoInfo,
+    source: Source,
 }
 
-pub(crate) enum Source {
+enum Source {
     Raw { source: rawler::rawsource::RawSource, decoder: Box<dyn rawler::decoders::Decoder> },
     Raster(Box<dyn ImageDecoder>),
 }
@@ -47,8 +49,9 @@ impl PhotoFile {
         &self.info
     }
 
-    pub fn preview(self) -> Result<Preview, PhotoError> {
-        self.source.preview(&self.info.path)
+    pub fn into_image(self) -> Result<MerleImage, PhotoError> {
+        let preview = self.source.preview(&self.info.path)?;
+        Ok(MerleImage { info: self.info, preview })
     }
 
     fn open_raster(path: &Path) -> Result<Self, PhotoError> {
@@ -105,7 +108,7 @@ impl PhotoFile {
 }
 
 impl Source {
-    pub(crate) fn preview(self, path: &Path) -> Result<Preview, PhotoError> {
+    fn preview(self, path: &Path) -> Result<Preview, PhotoError> {
         let image = match self {
             Self::Raster(decoder) => debug_span!("raster_decode")
                 .in_scope(|| DynamicImage::from_decoder(decoder))

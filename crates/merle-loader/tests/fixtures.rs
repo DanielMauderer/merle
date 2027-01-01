@@ -26,7 +26,7 @@ fn walks_the_fixture_folder_and_wraps_around() {
         let shown = result.map(|image| {
             let name =
                 image.info.path.file_name().expect("file name").to_string_lossy().into_owned();
-            let (width, height) = image.dimensions();
+            let (width, height) = image.preview.dimensions();
             (name, width, height)
         });
         let _ = tx.send(shown.map_err(|err| format!("{err}: {err:?}")));

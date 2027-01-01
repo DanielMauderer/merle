@@ -6,9 +6,6 @@
 //! preview, orientation, AF points and metadata. One file, synchronous, no
 //! caching.
 
-use image::RgbaImage;
-use std::borrow::Cow;
-use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use tracing::{Span, field, instrument};
 
@@ -44,26 +41,10 @@ pub struct MerleImage {
 impl MerleImage {
     #[instrument(skip_all, fields(path = %path.display(), width = field::Empty, height = field::Empty))]
     pub fn open(path: &Path) -> Result<Self, PhotoError> {
-        let PhotoFile { info, source } = PhotoFile::open(path)?;
-        let preview = source.preview(path)?;
-        let (width, height) = preview.dimensions();
+        let image = PhotoFile::open(path)?.into_image()?;
+        let (width, height) = image.preview.dimensions();
         Span::current().record("width", width).record("height", height);
-        Ok(Self { info, preview })
-    }
-
-    #[must_use]
-    pub fn dimensions(&self) -> (u32, u32) {
-        self.preview.dimensions()
-    }
-
-    #[must_use]
-    pub fn into_rgba8(self, threads: NonZeroUsize) -> Self {
-        Self { preview: self.preview.into_rgba8(threads), ..self }
-    }
-
-    #[must_use]
-    pub fn rgba8(&self, max_dim: u32, threads: NonZeroUsize) -> Cow<'_, RgbaImage> {
-        self.preview.rgba8(max_dim, threads)
+        Ok(image)
     }
 }
 
@@ -101,7 +82,7 @@ mod tests {
         let path = write_jpeg("plain.jpg", None);
         let image = MerleImage::open(&path).expect("open jpeg");
         assert_eq!(image.info.kind, PhotoKind::Raster);
-        assert_eq!(image.dimensions(), (6, 4));
+        assert_eq!(image.preview.dimensions(), (6, 4));
         assert_eq!(image.info.metadata.orientation, None);
     }
 
