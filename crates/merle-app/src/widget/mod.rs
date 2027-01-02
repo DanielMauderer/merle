@@ -2,7 +2,6 @@ use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{self, Widget};
 use iced::mouse;
-use iced::widget::container::draw_background;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
 use image::DynamicImage;
 

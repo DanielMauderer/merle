@@ -5,7 +5,7 @@ use iced::{
 
 use crate::application::{
     action,
-    session::{NewSessionInfo, Session},
+    session::Session,
     session_overview::{
         creation_form::{CreationForm, CreationFormMessage},
         session_history::{SessionHistory, SessionHistoryMessage},

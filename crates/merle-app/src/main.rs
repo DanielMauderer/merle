@@ -12,7 +12,6 @@ use tracing_subscriber::{
     fmt::{format::FmtSpan, time::Uptime},
 };
 
-use crate::widget::ImageThumpnail;
 use crate::application::app::Application;
 
 mod widget;
