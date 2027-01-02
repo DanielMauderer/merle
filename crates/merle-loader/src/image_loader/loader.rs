@@ -9,9 +9,9 @@ use std::thread;
 use merle_photo::{MerleImage, PhotoKind};
 use tracing::{debug, info, warn};
 
-use crate::LoaderError;
 use super::cache::MerleCache;
 use super::pool::{self, Decoder, JobQueue};
+use crate::LoaderError;
 
 type Callback = Box<dyn Fn(Result<Arc<MerleImage>, LoaderError>) + Send>;
 

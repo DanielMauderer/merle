@@ -1,5 +1,6 @@
 use std::{
-    ffi::{OsString, os_str}, path::{Path, PathBuf},
+    ffi::{OsString, os_str},
+    path::{Path, PathBuf},
 };
 
 use merle_photo::PhotoKind;
@@ -35,9 +36,7 @@ impl MerleDirectoryLoader {
                     .to_os_string(),
             })
             .collect();
-        files.sort_by_key(|e: &DirectoryEntity| {
-            e.name.to_owned()
-        });
+        files.sort_by_key(|e: &DirectoryEntity| e.name.to_owned());
         Ok(files)
     }
 }

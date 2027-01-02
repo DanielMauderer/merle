@@ -15,5 +15,5 @@ pub(crate) enum Action<Msg, Nav> {
     None,
     Run(Task<Msg>),
     Navigate(Nav),
-    ErrorDialog(String)
+    ErrorDialog(String),
 }
