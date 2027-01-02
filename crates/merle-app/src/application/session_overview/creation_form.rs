@@ -1,15 +1,28 @@
 use std::{
+    error::Error,
+    fmt::Write as _,
+    iter,
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
 use iced::{
     Alignment::End,
-    Center, Element, Fill, Task, task,
-    widget::{Text, button, column, container, radio, row, slider, space, text},
+    Center, Color, Element, Fill, Task, task,
+    widget::{
+        Text, button, center, column, container, opaque, radio, row, slider, space, stack, text,
+    },
 };
+use merle_loader::LoaderError;
 
-use crate::application::{action, session::NewSessionInfo};
+use crate::{
+    application::{
+        action,
+        session::{NewSessionInfo, Session},
+    },
+    widget::Spinner,
+};
 
 const MAX_BURST_OFFSET_SECS: f32 = 2.0;
 
@@ -20,6 +33,8 @@ pub(crate) struct CreationForm {
     destination_dir: Option<PathBuf>,
     max_burst_offset: Duration,
     folder_dialog: Option<task::Handle>,
+    /// A session is being prepared (images copied); shows the loading popover.
+    preparing: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,13 +54,14 @@ pub(crate) enum FolderTarget {
 pub(crate) enum CreationFormMessage {
     OpenFolder(FolderTarget),
     FolderPicked(FolderTarget, Option<PathBuf>),
-    StartSession,
+    PrepareSession,
+    StartSession(Arc<Result<Session, LoaderError>>),
     DestinationChoiceSelected(DestinationChoice),
     MaxBurstOffsetChanged(f32),
 }
 
 pub(crate) enum Navigation {
-    StartSession(NewSessionInfo),
+    StartSession(Session),
 }
 
 pub(crate) type Action = action::Action<CreationFormMessage, Navigation>;
@@ -95,15 +111,41 @@ impl CreationForm {
                 }
                 Action::None
             }
-            CreationFormMessage::StartSession
+            CreationFormMessage::PrepareSession
             | CreationFormMessage::DestinationChoiceSelected(_)
                 if self.folder_dialog.is_some() =>
             {
                 Action::None
             }
-            CreationFormMessage::StartSession => self
-                .session_info()
-                .map_or(Action::None, |info| Action::Navigate(Navigation::StartSession(info))),
+            CreationFormMessage::PrepareSession => {
+                let info = self.session_info();
+                let (task, handle) = Task::perform(
+                    async {
+                        if let Some(info) = info {
+                            return Session::create(info).await;
+                        }
+                        Err(LoaderError::Unknown)
+                    },
+                    |session| CreationFormMessage::StartSession(Arc::new(session)),
+                )
+                .abortable();
+                self.folder_dialog = Some(handle.abort_on_drop());
+                self.preparing = true;
+                Action::Run(task)
+            }
+            CreationFormMessage::StartSession(result) => {
+                self.folder_dialog = None;
+                self.preparing = false;
+                match Arc::try_unwrap(result) {
+                    Ok(Ok(session)) => Action::Navigate(Navigation::StartSession(session)),
+                    Ok(Err(err)) => {
+                        Action::ErrorDialog(error_report("Error loading the directory", &err))
+                    }
+                    Err(_shared) => {
+                        Action::ErrorDialog("Session result was already consumed".to_string())
+                    }
+                }
+            }
             CreationFormMessage::DestinationChoiceSelected(choice) => {
                 self.destination_choice = choice;
                 Action::None
@@ -175,25 +217,53 @@ impl CreationForm {
             button("Start Culling").on_press_maybe(
                 self.session_info()
                     .filter(|_| self.folder_dialog.is_none())
-                    .map(|_| CreationFormMessage::StartSession)
+                    .map(|_| CreationFormMessage::PrepareSession)
             )
         ]
         .align_y(End)
         .width(Fill);
 
-        container(
+        let form = container(
             column![source, destination, burst, space::vertical(), footer]
                 .spacing(40)
                 .align_x(Center)
                 .width(Fill),
         )
-        .padding(10)
-        .into()
+        .padding(10);
+
+        if self.preparing { loading_overlay(form.into()) } else { form.into() }
     }
+}
+
+/// Dims `base`, blocks input to it, and shows a spinner in a centered box,
+/// styled like the error dialog. Not dismissable: it goes away when the
+/// session result arrives.
+fn loading_overlay(base: Element<'_, CreationFormMessage>) -> Element<'_, CreationFormMessage> {
+    let dialog = container(
+        column![Spinner::new(48.0), text("Preparing session…")].spacing(16).align_x(Center),
+    )
+    .padding(20)
+    .style(container::rounded_box);
+
+    let backdrop = center(dialog).style(|_theme| container::Style {
+        background: Some(Color { a: 0.6, ..Color::BLACK }.into()),
+        ..container::Style::default()
+    });
+
+    stack![base, opaque(backdrop)].into()
 }
 
 fn path_text<'a>(path: Option<&Path>) -> Text<'a> {
     text(path.map_or_else(String::new, |path| path.display().to_string()))
+}
+
+/// `context: err`, then one `caused by:` line per error in its source chain.
+fn error_report(context: &str, err: &dyn Error) -> String {
+    let mut report = format!("{context}: {err}");
+    for cause in iter::successors(err.source(), |&cause| cause.source()) {
+        let _ = write!(report, "\ncaused by: {cause}");
+    }
+    report
 }
 
 #[cfg(test)]
@@ -204,16 +274,15 @@ mod tests {
         let _ = form.update(CreationFormMessage::FolderPicked(target, Some(PathBuf::from(path))));
     }
 
-    fn start(form: &mut CreationForm) -> Option<NewSessionInfo> {
-        match form.update(CreationFormMessage::StartSession) {
-            Action::Navigate(Navigation::StartSession(info)) => Some(info),
-            Action::None | Action::Run(_) => None,
-        }
+    /// Whether `PrepareSession` kicks off the (async, filesystem-touching)
+    /// session task. The session itself can't be observed in a unit test.
+    fn prepare_starts_task(form: &mut CreationForm) -> bool {
+        matches!(form.update(CreationFormMessage::PrepareSession), Action::Run(_))
     }
 
     #[test]
     fn needs_an_origin() {
-        assert_eq!(start(&mut CreationForm::default()), None);
+        assert_eq!(CreationForm::default().session_info(), None);
     }
 
     #[test]
@@ -223,7 +292,7 @@ mod tests {
         let _ = form.update(CreationFormMessage::MaxBurstOffsetChanged(0.5));
 
         assert_eq!(
-            start(&mut form),
+            form.session_info(),
             Some(NewSessionInfo {
                 origin_dir: "/shoot".into(),
                 destination_dir: "/shoot".into(),
@@ -238,10 +307,10 @@ mod tests {
         pick(&mut form, FolderTarget::Origin, "/shoot");
         let _ = form
             .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
-        assert_eq!(start(&mut form), None);
+        assert_eq!(form.session_info(), None);
 
         pick(&mut form, FolderTarget::Destination, "/keepers");
-        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/keepers".into()));
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/keepers".into()));
     }
 
     #[test]
@@ -251,7 +320,7 @@ mod tests {
         pick(&mut form, FolderTarget::Destination, "/keepers");
         let _ =
             form.update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::InPlace));
-        assert_eq!(start(&mut form).map(|info| info.destination_dir), Some("/shoot".into()));
+        assert_eq!(form.session_info().map(|info| info.destination_dir), Some("/shoot".into()));
     }
 
     #[test]
@@ -275,9 +344,23 @@ mod tests {
         let _ = form
             .update(CreationFormMessage::DestinationChoiceSelected(DestinationChoice::CustomPath));
         assert_eq!(form.destination_choice, DestinationChoice::InPlace);
-        assert_eq!(start(&mut form), None);
+        assert!(!prepare_starts_task(&mut form));
 
         let _ = form.update(CreationFormMessage::FolderPicked(FolderTarget::Destination, None));
-        assert!(start(&mut form).is_some());
+        assert!(prepare_starts_task(&mut form));
+    }
+
+    #[test]
+    fn error_report_lists_each_cause() {
+        let err = LoaderError::Copy {
+            from: "a".into(),
+            to: "b".into(),
+            source: std::io::Error::other("disk full"),
+        };
+
+        assert_eq!(
+            error_report("Error loading the directory", &err),
+            "Error loading the directory: cannot copy a to b\ncaused by: disk full"
+        );
     }
 }

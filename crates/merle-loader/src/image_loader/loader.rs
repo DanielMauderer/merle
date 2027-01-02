@@ -9,35 +9,28 @@ use std::thread;
 use merle_photo::{MerleImage, PhotoKind};
 use tracing::{debug, info, warn};
 
+use super::cache::MerleCache;
+use super::pool::{self, Decoder, JobQueue};
 use crate::LoaderError;
-use crate::cache::MerleCache;
-use crate::pool::{self, Decoder, JobQueue};
+use crate::listing::photo_paths;
 
 type Callback = Box<dyn Fn(Result<Arc<MerleImage>, LoaderError>) + Send>;
 
-/// Folder navigation plus an LRU of decoded neighbours.
-///
-/// The shown image is decoded inline; neighbours are queued for a worker
-/// pool. Run it behind a [`LoaderHandle`](crate::LoaderHandle).
-pub struct MerleLoader {
+pub struct MerleImageLoader {
     look_ahead_count: usize,
     workers: NonZeroUsize,
     files: Vec<PathBuf>,
     file_index: usize,
-    /// Sign of the last step; prefetching favours this side.
     direction: isize,
     cache: MerleCache,
-    /// Prefetches that are queued or being decoded right now.
     in_flight: HashSet<PathBuf>,
-    /// The shown image, while a worker is still decoding it.
     awaiting: Option<PathBuf>,
-    /// Cleared once every worker is gone; then everything decodes inline.
     prefetching: bool,
     decode: Decoder,
     cb: Callback,
 }
 
-impl fmt::Debug for MerleLoader {
+impl fmt::Debug for MerleImageLoader {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MerleLoader")
             .field("files", &self.files.len())
@@ -50,12 +43,7 @@ impl fmt::Debug for MerleLoader {
     }
 }
 
-impl MerleLoader {
-    /// Lists `base_dir` once and points at `name`. Does not decode anything
-    /// yet; the first [`show`](Self::show) does.
-    ///
-    /// Uses one prefetch worker per core minus one (at least one); see
-    /// [`with_workers`](Self::with_workers).
+impl MerleImageLoader {
     pub fn new_start_image(
         look_ahead_count: usize,
         base_dir: &Path,
@@ -66,7 +54,7 @@ impl MerleLoader {
         if PhotoKind::from_path(&path).is_none() {
             return Err(LoaderError::Unsupported { path });
         }
-        let files = entries(base_dir)?;
+        let files = photo_paths(base_dir)?;
         let file_index =
             files.iter().position(|f| *f == path).ok_or(LoaderError::NotInDirectory { path })?;
         Ok(Self {
@@ -84,8 +72,6 @@ impl MerleLoader {
         })
     }
 
-    /// Sets how many prefetch decodes may run in parallel. Each one holds a
-    /// full RGBA preview while it works.
     #[must_use]
     pub fn with_workers(mut self, workers: NonZeroUsize) -> Self {
         self.workers = workers;
@@ -100,7 +86,6 @@ impl MerleLoader {
         self.decode
     }
 
-    /// Moves the cursor by `offset`, wrapping around the folder.
     pub(crate) fn step(&mut self, offset: isize) {
         if offset != 0 {
             self.direction = offset.signum();
@@ -108,10 +93,6 @@ impl MerleLoader {
         self.file_index = self.index_at(offset);
     }
 
-    /// Hands the current image to the callback. On a cache miss it waits for
-    /// the worker already decoding it (see [`complete`](Self::complete)), or
-    /// decodes inline if none is. Decode errors are passed on, since the user
-    /// asked for this image.
     pub(crate) fn show(&mut self) {
         self.awaiting = None;
         let path = &self.files[self.file_index];
@@ -196,26 +177,21 @@ impl MerleLoader {
         }
     }
 
-    /// Neighbour offsets to prefetch, highest priority first. Two ahead for
-    /// every one behind, relative to the last step: `+1, +2, -1, +3, +4, -2, …`.
     fn warm_order(&self) -> Vec<isize> {
         let n = isize::try_from(self.look_ahead_count).unwrap_or(isize::MAX);
         let ahead = self.direction;
         let mut ranked: Vec<(isize, isize)> =
             (1..=n).flat_map(|d| [(d, ahead * d), (d.saturating_mul(2), -ahead * d)]).collect();
-        // On equal rank the image ahead goes first.
         ranked.sort_by_key(|&(rank, offset)| (rank, offset.signum() != ahead));
         ranked.into_iter().map(|(_, offset)| offset).collect()
     }
 
-    /// Whether `path` is the current image or one of its prefetch neighbours.
     fn in_window(&self, path: &Path) -> bool {
         self.files[self.file_index] == path
             || self.warm_order().into_iter().any(|offset| self.files[self.index_at(offset)] == path)
     }
 
     fn index_at(&self, offset: isize) -> usize {
-        // A Vec never holds more than isize::MAX elements, so these casts are lossless.
         #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
         {
             let len = self.files.len() as isize;
@@ -224,18 +200,14 @@ impl MerleLoader {
     }
 }
 
-/// The current image and `look_ahead_count` on each side, plus two slots of
-/// buffer for images just left behind when going back and forth.
 fn cache_capacity(look_ahead_count: usize) -> NonZeroUsize {
     NonZeroUsize::MIN.saturating_add(look_ahead_count.saturating_mul(2).saturating_add(2))
 }
 
-/// Every core: the budget of the inline decode the user is waiting on.
 fn all_cores() -> NonZeroUsize {
     thread::available_parallelism().unwrap_or(NonZeroUsize::MIN)
 }
 
-/// One prefetch worker per core, leaving one for the loader thread.
 fn default_workers() -> NonZeroUsize {
     NonZeroUsize::new(all_cores().get() - 1).unwrap_or(NonZeroUsize::MIN)
 }
@@ -250,18 +222,6 @@ fn decode(path: &Path, threads: NonZeroUsize) -> Result<MerleImage, LoaderError>
         })
 }
 
-fn entries(base_dir: &Path) -> Result<Vec<PathBuf>, LoaderError> {
-    let read_dir = std::fs::read_dir(base_dir)
-        .map_err(|source| LoaderError::ReadDir { path: base_dir.to_owned(), source })?;
-    let mut files: Vec<PathBuf> = read_dir
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.is_file() && PhotoKind::from_path(p).is_some())
-        .collect();
-    files.sort();
-    Ok(files)
-}
-
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -273,7 +233,6 @@ mod tests {
         static DECODES: Cell<usize> = const { Cell::new(0) };
     }
 
-    /// Succeeds instantly and counts calls on the current thread.
     #[allow(clippy::unnecessary_wraps)] // must match `Decoder`
     fn counting_decode(_: &Path, _: NonZeroUsize) -> Result<MerleImage, LoaderError> {
         DECODES.with(|d| d.set(d.get() + 1));
@@ -288,8 +247,8 @@ mod tests {
         PathBuf::from(format!("{i}.cr2"))
     }
 
-    fn loader(len: usize, index: usize) -> MerleLoader {
-        MerleLoader {
+    fn loader(len: usize, index: usize) -> MerleImageLoader {
+        MerleImageLoader {
             look_ahead_count: 2,
             workers: NonZeroUsize::MIN,
             files: (0..len).map(p).collect(),
@@ -304,17 +263,14 @@ mod tests {
         }
     }
 
-    /// Records whether each callback got an image (`true`) or an error.
-    fn record(l: &mut MerleLoader) -> Arc<Mutex<Vec<bool>>> {
+    fn record(l: &mut MerleImageLoader) -> Arc<Mutex<Vec<bool>>> {
         let shown = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&shown);
         l.cb = Box::new(move |r| sink.lock().expect("poisoned").push(r.is_ok()));
         shown
     }
 
-    /// One navigation as the loader thread does it, then every queued job
-    /// "decoded" by workers. Returns how many jobs were queued.
-    fn navigate(l: &mut MerleLoader, q: &JobQueue, offset: isize) -> usize {
+    fn navigate(l: &mut MerleImageLoader, q: &JobQueue, offset: isize) -> usize {
         l.step(offset);
         l.retarget(q);
         l.show();
@@ -327,7 +283,7 @@ mod tests {
         queued
     }
 
-    fn window(l: &MerleLoader) -> Vec<PathBuf> {
+    fn window(l: &MerleImageLoader) -> Vec<PathBuf> {
         l.warm_order().into_iter().map(|o| l.files[l.index_at(o)].clone()).collect()
     }
 
