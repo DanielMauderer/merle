@@ -214,9 +214,12 @@ fn default_workers() -> NonZeroUsize {
 
 fn decode(path: &Path, threads: NonZeroUsize) -> Result<MerleImage, LoaderError> {
     info!(path = %path.display(), "decode");
-    MerleImage::open(path).map(|image| image.into_rgba8(threads)).map_err(|source| {
-        LoaderError::LoadImage { path: path.to_owned(), source: Box::new(source) }
-    })
+    MerleImage::open(path)
+        .map(|image| MerleImage { preview: image.preview.into_rgba8(threads), ..image })
+        .map_err(|source| LoaderError::LoadImage {
+            path: path.to_owned(),
+            source: Box::new(source),
+        })
 }
 
 #[cfg(test)]

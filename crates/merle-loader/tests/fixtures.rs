@@ -24,8 +24,9 @@ fn walks_the_fixture_folder_and_wraps_around() {
     let (tx, rx) = mpsc::channel();
     let loader = MerleImageLoader::new_start_image(1, &dir, EXIF.0.as_ref(), move |result| {
         let shown = result.map(|image| {
-            let name = image.path.file_name().expect("file name").to_string_lossy().into_owned();
-            let (width, height) = image.dimensions();
+            let name =
+                image.info.path.file_name().expect("file name").to_string_lossy().into_owned();
+            let (width, height) = image.preview.dimensions();
             (name, width, height)
         });
         let _ = tx.send(shown.map_err(|err| format!("{err}: {err:?}")));

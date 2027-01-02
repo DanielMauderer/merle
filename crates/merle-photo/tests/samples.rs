@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use libtest_mimic::{Arguments, Failed, Trial};
-use merle_photo::{MerleImage, PhotoError};
+use merle_photo::{MerleImage, PhotoError, PhotoInfo, Preview};
 
 const MANIFEST: &str = include_str!("../../../testdata/raw-samples.txt");
 
@@ -105,7 +105,10 @@ fn check(path: &Path, name: &str) -> Result<(), Failed> {
 /// Destructured without `..`, so a new field fails to compile until it is
 /// added to the snapshot.
 fn describe(image: MerleImage) -> String {
-    let MerleImage { path, kind, preview_image, metadata } = image;
+    let MerleImage {
+        info: PhotoInfo { path, kind, metadata },
+        preview: Preview { image: preview_image },
+    } = image;
     format!(
         "file: {file}\n\
          kind: {kind:?}\n\
