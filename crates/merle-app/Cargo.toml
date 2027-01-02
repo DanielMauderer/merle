@@ -12,7 +12,6 @@ publish = false
 [dependencies]
 merle-photo.workspace = true
 merle-loader.workspace = true
-merle-cull.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 iced.workspace = true
