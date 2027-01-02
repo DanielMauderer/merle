@@ -17,6 +17,7 @@ pub enum LoaderError {
     Spawn(io::Error),
     MissingDirectory { path: PathBuf },
     Copy { from: PathBuf, to: PathBuf, source: io::Error },
+    Cancelled,
 }
 
 impl fmt::Display for LoaderError {
@@ -34,6 +35,7 @@ impl fmt::Display for LoaderError {
             Self::DecodePanic { path } => write!(f, "decoder crashed on {}", path.display()),
             Self::Spawn(_) => f.write_str("cannot start loader thread"),
             Self::Unknown => f.write_str("Unknown"),
+            Self::Cancelled => f.write_str("cancelled"),
             Self::MissingDirectory { path } => {
                 write!(f, "directory {} does not exist", path.display())
             }
@@ -54,6 +56,7 @@ impl Error for LoaderError {
             | Self::Unsupported { .. }
             | Self::DecodePanic { .. }
             | Self::MissingDirectory { .. }
+            | Self::Cancelled
             | Self::Unknown => None,
             Self::LoadImage { source, .. } => Some(source.as_ref()),
         }

@@ -12,6 +12,7 @@ use tracing::{debug, info, warn};
 use super::cache::MerleCache;
 use super::pool::{self, Decoder, JobQueue};
 use crate::LoaderError;
+use crate::listing::photo_paths;
 
 type Callback = Box<dyn Fn(Result<Arc<MerleImage>, LoaderError>) + Send>;
 
@@ -53,7 +54,7 @@ impl MerleImageLoader {
         if PhotoKind::from_path(&path).is_none() {
             return Err(LoaderError::Unsupported { path });
         }
-        let files = entries(base_dir)?;
+        let files = photo_paths(base_dir)?;
         let file_index =
             files.iter().position(|f| *f == path).ok_or(LoaderError::NotInDirectory { path })?;
         Ok(Self {
@@ -216,18 +217,6 @@ fn decode(path: &Path, threads: NonZeroUsize) -> Result<MerleImage, LoaderError>
     MerleImage::open(path).map(|image| image.into_rgba8(threads)).map_err(|source| {
         LoaderError::LoadImage { path: path.to_owned(), source: Box::new(source) }
     })
-}
-
-fn entries(base_dir: &Path) -> Result<Vec<PathBuf>, LoaderError> {
-    let read_dir = std::fs::read_dir(base_dir)
-        .map_err(|source| LoaderError::ReadDir { path: base_dir.to_owned(), source })?;
-    let mut files: Vec<PathBuf> = read_dir
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.is_file() && PhotoKind::from_path(p).is_some())
-        .collect();
-    files.sort();
-    Ok(files)
 }
 
 #[cfg(test)]

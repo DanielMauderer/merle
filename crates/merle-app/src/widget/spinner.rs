@@ -82,6 +82,12 @@ where
         shell.request_redraw();
     }
 
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "DOTS is 8 and turns.fract() is in [0, 1)"
+    )]
     fn draw(
         &self,
         tree: &widget::Tree,
@@ -101,21 +107,13 @@ where
 
         // Position of the head in "dots", fractional part dropped.
         let turns = state.elapsed.as_secs_f32() / REVOLUTION.as_secs_f32();
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            clippy::cast_precision_loss,
-            reason = "fract() is in [0, 1) and DOTS is small, so the result is in 0..DOTS"
-        )]
         let head = (turns.fract() * DOTS as f32) as usize;
 
         for i in 0..DOTS {
             // How many steps this dot trails behind the head (0 = head).
             let behind = (head + DOTS - i) % DOTS;
-            #[expect(clippy::cast_precision_loss, reason = "values are below DOTS, exact in f32")]
             let alpha = 1.0 - (1.0 - MIN_ALPHA) * behind as f32 / DOTS as f32;
             // Start at 12 o'clock and go clockwise.
-            #[expect(clippy::cast_precision_loss, reason = "values are below DOTS, exact in f32")]
             let angle = TAU * i as f32 / DOTS as f32 - TAU / 4.0;
 
             renderer.fill_quad(

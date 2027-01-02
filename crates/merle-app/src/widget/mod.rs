@@ -3,44 +3,45 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{self, Widget};
 use iced::mouse;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
+use image::DynamicImage;
 
 mod spinner;
 
 pub(crate) use spinner::Spinner;
 
-#[derive(Debug, Default)]
-pub struct ImageThumpnail<Message> {
+#[derive(Debug)]
+pub(crate) struct ImageThumbnail<Message> {
     size: f32,
-    // image: Option<DynamicImage>,
-    // name: String,
+    #[expect(dead_code, reason = "not drawn yet; the stub paints a placeholder")]
+    image: Option<DynamicImage>,
+    #[expect(dead_code, reason = "not drawn yet; the stub paints a placeholder")]
+    name: String,
     on_press: Option<Message>,
 }
 
-impl<Message> ImageThumpnail<Message>
-where
-    Message: Default,
-{
-    pub fn new(size: f32, _name: String) -> Self {
-        Self { size, /* name, */ ..Default::default() }
+impl<Message> ImageThumbnail<Message> {
+    pub(crate) fn new(size: f32, name: String) -> Self {
+        Self { size, image: None, name, on_press: None }
     }
 
-    pub fn on_press(mut self, message: Message) -> Self {
+    #[expect(dead_code, reason = "no caller yet; thumbnails are not clickable")]
+    pub(crate) fn on_press(mut self, message: Message) -> Self {
         self.on_press = Some(message);
         self
     }
 }
 
-impl<Message, Renderer> Widget<Message, Theme, Renderer> for ImageThumpnail<Message>
+impl<Message, Renderer> Widget<Message, Theme, Renderer> for ImageThumbnail<Message>
 where
     Message: Clone,
     Renderer: renderer::Renderer,
 {
-    // 1. Wie groß möchte das Widget sein?
+    // 1. How large the widget wants to be
     fn size(&self) -> Size<Length> {
         Size { width: Length::Fixed(self.size), height: Length::Fixed(self.size) }
     }
 
-    // 2. Berechnung der exakten Grenzen (Layout-Node)
+    // 2. Compute the exact bounds (layout node)
     fn layout(
         &mut self,
         _tree: &mut widget::Tree,
@@ -54,7 +55,7 @@ where
         ))
     }
 
-    // 3. Zeichnen des Widgets
+    // 3. Draw the widget
     fn draw(
         &self,
         _tree: &widget::Tree,
@@ -75,7 +76,7 @@ where
         );
     }
 
-    // 4. Optional: Auf Events (Mausklicks, Tastatur) reagieren
+    // 4. Optional: react to events (mouse clicks, keyboard)
     fn update(
         &mut self,
         _tree: &mut widget::Tree,
@@ -90,12 +91,12 @@ where
         let Some(on_press) = &self.on_press else { return };
         let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event else { return };
         if cursor.is_over(layout.bounds()) {
-            // Nachricht an die Hauptanwendung senden
+            // Send the message to the application
             shell.publish(on_press.clone());
         }
     }
 
-    // 5. Optional: Mauszeiger ändern, wenn man darüber fährt
+    // 5. Optional: change the cursor on hover
     fn mouse_interaction(
         &self,
         _tree: &widget::Tree,
@@ -112,13 +113,13 @@ where
     }
 }
 
-// Damit dein Widget nahtlos in `column![]` oder `row![]` genutzt werden kann:
-impl<'a, Message, Renderer> From<ImageThumpnail<Message>> for Element<'a, Message, Theme, Renderer>
+// So the widget can be used directly in `column![]` or `row![]`:
+impl<'a, Message, Renderer> From<ImageThumbnail<Message>> for Element<'a, Message, Theme, Renderer>
 where
     Message: Clone + 'a,
     Renderer: renderer::Renderer + 'a,
 {
-    fn from(circle: ImageThumpnail<Message>) -> Self {
+    fn from(circle: ImageThumbnail<Message>) -> Self {
         Self::new(circle)
     }
 }
