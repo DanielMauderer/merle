@@ -3,7 +3,6 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{self, Widget};
 use iced::mouse;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Theme};
-use image::DynamicImage;
 
 mod spinner;
 
@@ -12,8 +11,8 @@ pub(crate) use spinner::Spinner;
 #[derive(Debug, Default)]
 pub struct ImageThumpnail<Message> {
     size: f32,
-    image: Option<DynamicImage>,
-    name: String,
+    // image: Option<DynamicImage>,
+    // name: String,
     on_press: Option<Message>,
 }
 
@@ -21,8 +20,8 @@ impl<Message> ImageThumpnail<Message>
 where
     Message: Default,
 {
-    pub fn new(size: f32, name: String) -> Self {
-        Self { size, name, ..Default::default() }
+    pub fn new(size: f32, _name: String) -> Self {
+        Self { size, /* name, */ ..Default::default() }
     }
 
     pub fn on_press(mut self, message: Message) -> Self {
