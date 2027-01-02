@@ -2627,7 +2627,6 @@ version = "0.2.0"
 dependencies = [
  "iced",
  "image",
- "merle-cull",
  "merle-loader",
  "merle-photo",
  "rfd",
